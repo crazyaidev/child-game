@@ -7,7 +7,14 @@ const WEAR={
   dino:{name:'Little dino',price:300,about:'A toothy hood, soft spikes and a tail that swings when he turns.',top:[3,'#4fae4a','#d9efa0','#2f8238','#2f8238'],legs:[1,'#46a044','#2f8238'],shoes:['#8fd45f','#2f8238'],skin:[3,'#fff','#4fae4a']},
   hero:{name:'Captain Cozy',price:400,about:'A cape, an eye mask and a star. Bedtime can wait.',top:[4,'#5b3bb5','#ffc23d','#ffc23d','#fff2cf'],legs:[2,'#46309a','#ffc23d'],shoes:['#ffc23d','#4a2fa0'],skin:[2,'#2c1b66','#ffc23d']},
   moon:{name:'Moon walker',price:520,about:'Space suit, air pack and a helmet that never fogs up.',top:[5,'#eceff4','#8d98ab','#f28a2e','#5b6579'],legs:[3,'#e6eaf0','#f28a2e'],shoes:['#eef1f5','#f28a2e'],skin:[3,'#fff','#d5dbe6']},
-  king:{name:'Pillow king',price:650,about:'Crown, fluffy trim and a royal cape. Naps are now the law.',top:[6,'#b51f3a','#fff6e6','#fff6e6','#ffc23d'],legs:[1,'#fff0d2','#ffc23d'],shoes:['#ffc23d','#b51f3a']}
+  king:{name:'Pillow king',price:650,about:'Crown, fluffy trim and a royal cape. Naps are now the law.',top:[6,'#b51f3a','#fff6e6','#fff6e6','#ffc23d'],legs:[1,'#fff0d2','#ffc23d'],shoes:['#ffc23d','#b51f3a']},
+  tee:{who:'man',name:'White tee',price:0,about:'Clean tee, good jeans, ready for anything.'},
+  slugger:{who:'man',name:'Slugger',price:150,about:'Pinstripes, a cap and high socks. Goes well with the bat.',hat:.13,dye:{Shirt:[1,'#f4f1e8','#1d2f6b'],Arms:[1,'#22336e','#d63b2b'],Jeans:[1,'#f1eee4','#1d2f6b','#d63b2b'],Trainers:[1,'#22262f','#d63b2b']}},
+  builder:{who:'man',name:'Builder',price:220,about:'Hard hat, bright vest and a full tool belt. Safety first, robots second.',hat:.15,dye:{Shirt:[2,'#ff6f1a','#31353f','#e9edf2','#f7d21e'],Arms:[3,'#fff','#e0a33a','#8a5a1c'],Jeans:[3,'#2a2e37','#b9782f','#f5a83f'],Trainers:[1,'#b9782f','#5b3517']}},
+  biker:{who:'man',name:'Biker',price:300,about:'Black leather, black denim, black boots. The bike is parked outside.',gloss:{Shirt:.50},dye:{Shirt:[3,'#2c2f3a','#d5dbe4','#c2342c','#e9e6df'],Arms:[2,'#2c2f3a','#1b1d25','#3a3f4c'],Jeans:[2,'#343844','#1d1f27','#565c6b'],Trainers:[1,'#1f222a','#3a3f4c']}},
+  captain:{who:'man',name:'Captain Overtime',price:400,about:'Cape, gauntlets and a bolt on the chest. Saves the day after five.',dye:{Shirt:[4,'#1f6f8f','#ffc23d','#17465f'],Arms:[2,'#1f6f8f','#ffc23d','#ffe9a8'],Jeans:[2,'#17465f','#ffc23d','#fff0c4'],Trainers:[1,'#ffc23d','#17465f']}},
+  astro:{who:'man',name:'Astronaut',price:520,about:'Full suit, air pack and a clear visor, so he can still see through his glasses.',dye:{Shirt:[5,'#eceff4','#8d98ab','#f28a2e','#5b6579'],Arms:[5,'#eceff4','#c9d1dd','#f28a2e'],Jeans:[5,'#e6eaf0','#f28a2e','#8d98ab'],Trainers:[1,'#eef1f5','#f28a2e']}},
+  champ:{who:'man',name:'Ring champion',price:650,about:'Satin robe, gold trim and the big shiny belt.',gloss:{Shirt:.42,Jeans:.45},dye:{Shirt:[6,'#b3182e','#ffc23d'],Arms:[4,'#b3182e','#ffc23d'],Jeans:[4,'#191a22','#ffc23d','#ffc23d'],Trainers:[1,'#b3182e','#ffc23d']}}
 };
 const dye={}, DYE={
 Hoodie:`float star5(vec2 p,float R,float r){float q=1.25663706,a=abs(mod(atan(p.x,p.y)+q*.5,q)-q*.5);vec2 P=length(p)*vec2(sin(a),cos(a)),O=vec2(0.,R),I=r*vec2(sin(q*.5),cos(q*.5)),e=normalize(I-O);return dot(P-O,vec2(-e.y,e.x));}
@@ -25,28 +32,34 @@ Skin:`vec3 dyed(vec3 c,vec3 p){float ax=abs(p.x);if(ax>.15&&p.y<.45)return uPat>
 function dyeable(mat){ const n=mat.name,u=dye[n]={uPat:{value:0}};for(const k of['uA','uB','uC','uD'])u[k]={value:new THREE.Color('#fff')};
   mat.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRest;uniform float uPat;uniform vec3 uA,uB,uC,uD;\n'+DYE[n]).replace('#include <map_fragment>','#include <map_fragment>\nif(uPat>.5)diffuseColor.rgb=dyed(diffuseColor.rgb,vRest);');
     if(n==='Hoodie')s.fragmentShader=s.fragmentShader.replace('#include <aomap_fragment>',THREE.ShaderChunk.aomap_fragment.replace('reflectedLight.indirectDiffuse','if(uPat>.5){vec2 z=abs(vRest.xy-vec2(.0505,.4485))-vec2(.026,.027);ambientOcclusion=mix(ambientOcclusion,1.,(1.-smoothstep(0.,.008,max(z.x,z.y)))*smoothstep(.004,.018,vRest.z));}\n\treflectedLight.indirectDiffuse'))};
-  mat.customProgramCacheKey=()=>'dye'+n; mat.userData.sheen=mat.sheenColor?.clone()}
+  mat.customProgramCacheKey=()=>'dye'+n; mat.userData.sheen=mat.sheenColor?.clone();mat.userData.rough=mat.roughness}
+/* a hat has to go somewhere: above its brim the curls are pressed towards the head */
+const press_={value:0}; function squeezable(mat,C,y){mat.onBeforeCompile=s=>{s.uniforms.uHat=press_;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uHat;').replace('#include <begin_vertex>',`#include <begin_vertex>\nif(uHat>0.){vec3 c=vec3(${C.map(v=>v.toFixed(4))});transformed=mix(transformed,c+(transformed-c)*(1.-uHat),smoothstep(${(y-.012).toFixed(4)},${(y+.006).toFixed(4)},position.y));}`)};mat.customProgramCacheKey=()=>'squeeze'}
 /* cloth: a grid of points on springs, pinned along the first row, kept outside his body and off the floor */
-function cloth(cols,rows,pins,{len,flare=1,mat,drag=.965,pull=9.8}){
+function cloth(cols,rows,pins,{len,flare=1,mat,drag=.965,pull=9.8,stiff=0}){
   const N=cols*rows,P=Array.from({length:N},()=>V()),Q=Array.from({length:N},()=>V()),g=new THREE.BufferGeometry(),pos=new THREE.BufferAttribute(new Float32Array(N*3),3),uv=[],ix=[],pin=Array.from({length:cols},()=>V()),w=[]; let fresh=true,left=0;
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){uv.push(i/(cols-1),1-j/(rows-1));if(i<cols-1&&j<rows-1){const a=j*cols+i;ix.push(a,a+cols,a+1,a+1,a+cols,a+cols+1)}}
   g.setAttribute('position',pos);g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);const m=new THREE.Mesh(g,mat);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.visible=false;scene.add(m);
   const d=V(),down=len/(rows-1),links=[];for(let i=0;i<cols-1;i++)w.push(V(...pins[i]).distanceTo(V(...pins[i+1])));
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const a=j*cols+i,u=lerp(1,flare,j/(rows-1));if(j<rows-1)links.push([a,a+cols,down]);if(i<cols-1&&j)links.push([a,a+1,w[i]*u]);if(i<cols-1&&j<rows-1){const q=Math.hypot(down,w[i]*u);links.push([a,a+cols+1,q],[a+1,a+cols,q])}}
+  const wide=[];for(let j=1;j<rows;j++)for(let i=0;i<cols-1;i++)wide.push([j*cols+i,j*cols+i+1,w[i]*lerp(1,flare,j/(rows-1))*.55]);
+  const bends=[];if(stiff)for(let j=1;j<rows;j++)for(let i=0;i<cols-2;i++){const a=j*cols+i;bends.push([a,a+2,(w[i]+w[i+1])*lerp(1,flare,j/(rows-1))*.90])}
   return{m,show(v){if(v!==m.visible)fresh=true;m.visible=v},flip(X){for(const p of P)p.x=2*X-p.x;for(const p of Q)p.x=2*X-p.x},
-    set(mx,balls,back,dt){ pins.forEach((p,i)=>pin[i].set(...p).applyMatrix4(mx)); if(P[0].distanceToSquared(pin[0])>.12)fresh=true;
-      if(fresh){fresh=false;for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const p=P[j*cols+i];p.copy(pin[i]).addScaledVector(back,.05*j/rows);p.y-=down*j*.96;Q[j*cols+i].copy(p)}for(let k=0;k<40;k++)this.tick(balls)}
-      left=Math.min(left+dt,.05);while(left>=1/90){left-=1/90;this.tick(balls)} for(let i=0;i<N;i++)pos.setXYZ(i,P[i].x,P[i].y,P[i].z);pos.needsUpdate=true;g.computeVertexNormals()},
-    tick(balls){ for(let i=cols;i<N;i++){const p=P[i],q=Q[i];d.subVectors(p,q).multiplyScalar(drag);const l=d.length();if(l>.06)d.multiplyScalar(.06/l);q.copy(p);p.add(d);p.y-=pull/8100}
+    set(mx,balls,back,dt,hull){ pins.forEach((p,i)=>pin[i].set(...p).applyMatrix4(mx)); if(P[0].distanceToSquared(pin[0])>.12)fresh=true;
+      if(fresh){fresh=false;for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const p=P[j*cols+i];p.copy(pin[i]).addScaledVector(back,.05*j/rows);p.y-=down*j*.96;Q[j*cols+i].copy(p)}for(let k=0;k<40;k++)this.tick(balls,hull)}
+      left=Math.min(left+dt,.05);while(left>=1/90){left-=1/90;this.tick(balls,hull)} for(let i=0;i<N;i++)pos.setXYZ(i,P[i].x,P[i].y,P[i].z);pos.needsUpdate=true;g.computeVertexNormals()},
+    tick(balls,hull){ for(let i=cols;i<N;i++){const p=P[i],q=Q[i];d.subVectors(p,q).multiplyScalar(drag);const l=d.length();if(l>.06)d.multiplyScalar(.06/l);q.copy(p);p.add(d);p.y-=pull/8100}
       for(let k=0;k<5;k++){for(let i=0;i<cols;i++)P[i].copy(pin[i]);for(const [a,b,l]of links){d.subVectors(P[b],P[a]);const c=d.length()||1e-6,e=(c-l)/c;if(a<cols){if(b>=cols)P[b].addScaledVector(d,-e)}else{P[a].addScaledVector(d,.5*e);P[b].addScaledVector(d,-.5*e)}}
-        for(let i=cols;i<N;i++){const p=P[i];for(const [a,b,r]of balls){d.subVectors(b,a);const t=clamp(V_.subVectors(p,a).dot(d)/(d.lengthSq()||1),0,1);d.multiplyScalar(t).add(a);V_.subVectors(p,d);const l=V_.length();if(l<r)p.copy(d).addScaledVector(V_,r/(l||1e-6))}if(p.y<.012){p.y=.012;Q[i].lerp(p,.4)}}}}}}
+        for(const [a,b,l]of bends){d.subVectors(P[b],P[a]);const c=d.length()||1e-6;if(c<l){const e=(c-l)/c*stiff*.5;P[a].addScaledVector(d,e);P[b].addScaledVector(d,-e)}}
+        if(hull)for(const [a,b,l]of wide){const c=d.subVectors(P[b],P[a]).dot(hull.side);if(c<l){const e=(l-c)*.5;P[a].addScaledVector(hull.side,-e);P[b].addScaledVector(hull.side,e)}} // no folding over itself
+        for(let i=cols;i<N;i++){const p=P[i];for(const [a,b,r]of balls){d.subVectors(b,a);const t=clamp(V_.subVectors(p,a).dot(d)/(d.lengthSq()||1),0,1);d.multiplyScalar(t).add(a);V_.subVectors(p,d);const l=V_.length();if(l<r)p.copy(d).addScaledVector(V_,r/(l||1e-6))}hull?.fit(p);if(p.y<.012){p.y=.012;Q[i].lerp(p,.4)}}}}}}
 const V_=V();
 /* everything below is built once the model is in, because hats are measured on his real hair */
-const gear={}; let wearing='bear',dressed=null;
-function tailor(meshes){
+const gear={mats:{},badge:[]}; let wearing='bear',dressed=null;
+function tailor(meshes,who_,bones){
   const skel=meshes.find(o=>o.isSkinnedMesh).skeleton,on=(id,bone)=>{const g=new THREE.Group();g.matrixAutoUpdate=false;g.matrix.copy(skel.boneInverses[skel.bones.findIndex(b=>b.name===bone)]);g.visible=false;bones[bone].add(g);(gear[id]??={sets:[],tick:[]}).sets.push(g);return g}; // inside a group, coordinates are those of the standing model, in metres
   const hair=[];for(const o of meshes)if(o.material.name==='Hair'){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++)hair.push([p.getX(i),p.getY(i),p.getZ(i)])}
-  const C=[0,.652,-.012];
+  const C=who_==='man'?[0,.731,-.010]:[0,.652,-.012];
   /* distance from the middle of the head to the outside of the hair, per direction */
   const NT=48,NP=26,far=Array.from({length:NT},()=>new Float32Array(NP));for(const [x,y,z]of hair){const a=x-C[0],b=y-C[1],c=z-C[2],r=Math.hypot(a,b,c),t=((Math.atan2(a,c)/(2*PI)*NT)%NT+NT)%NT,f=Math.acos(b/r)/PI*(NP-1);for(const i of[Math.floor(t),Math.ceil(t)%NT])for(const j of[Math.floor(f),Math.ceil(f)])far[i][j]=Math.max(far[i][j],r)}
   for(let k=0;k<30;k++)for(let i=0;i<NT;i++)for(let j=0;j<NP;j++)if(!far[i][j]){let s=0,n=0;for(const [a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const v=far[(i+a+NT)%NT][j+b];if(v){s+=v;n++}}if(n)far[i][j]=s/n}
@@ -59,11 +72,15 @@ function tailor(meshes){
     let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g=g.toNonIndexed();g.computeVertexNormals();return g}
   const both=m=>{m.side=THREE.DoubleSide;return m}, soft=(c,o)=>both(std(c,{roughness:.85,...o}));
   const chest=skel.bones.findIndex(b=>b.name==='Spine2'),hips=skel.bones.findIndex(b=>b.name==='Hips'),spine=skel.bones.findIndex(b=>b.name==='Spine'),headI=skel.bones.findIndex(b=>b.name==='Head');
-  const rest=i=>{const m=new THREE.Matrix4();return()=>m.multiplyMatrices(skel.bones[i].matrixWorld,skel.boneInverses[i])},Mc=rest(chest),Mh=rest(hips),Ms=rest(spine),Md=rest(headI);
+  const rest=i=>{const m=new THREE.Matrix4();return()=>m.multiplyMatrices(skel.bones[i].matrixWorld,skel.boneInverses[i])},Mc=rest(chest),Mh=rest(hips),Ms=rest(spine),Md=rest(headI),boneM=n=>rest(skel.bones.findIndex(b=>b.name===n));
   const p1=V(),p2=V(),p3=V(),p4=V(),p5=V(),p6=V(),p7=V(),p8=V(),bk=V();
-  const body=()=>{const c=Mc(),h=Mh(),d=Md();return[[p1.set(0,.47,-.022).applyMatrix4(c),p2.set(0,.31,-.012).applyMatrix4(h),.062],[p3.set(0,.60,-.02).applyMatrix4(d),p4.set(0,.66,-.012).applyMatrix4(d),.098],[p5.set(-.040,.325,-.014).applyMatrix4(h),p6.set(.040,.325,-.014).applyMatrix4(h),.070],[p7.set(-.052,.44,-.026).applyMatrix4(c),p8.set(.052,.44,-.026).applyMatrix4(c),.052]]};
+  const caps=who_==='man'&&[[Mc,[0,.575,-.012],[0,.430,-.012],.057],[Mh,[0,.430,-.012],[0,.335,-.013],.061],[Mc,[.028,.550,-.014],[.030,.440,-.014],.050],[Mc,[-.028,.550,-.014],[-.030,.440,-.014],.050],[Mh,[.030,.430,-.012],[.036,.320,-.012],.049],[Mh,[-.030,.430,-.012],[-.036,.320,-.012],.049],[Mc,[-.082,.560,-.012],[.082,.560,-.012],.038],[Md,[0,.690,-.008],[0,.745,-.010],.084],...['Left','Right'].map(s=>{const k=s==='Left'?1:-1;return[boneM(s+'UpLeg'),[.041*k,.275,-.010],[.0412*k,.180,-.008],.038]}),...['Left','Right'].map(s=>{const k=s==='Left'?1:-1;return[boneM(s+'Leg'),[.0412*k,.180,-.008],[.042*k,.080,-.010],.036]})].map(([M,a,b,r])=>({M,a:V(...a),b:V(...b),A:V(),B:V(),r}));
+  const body=caps?()=>caps.map(q=>{const m=q.M();return[q.A.copy(q.a).applyMatrix4(m),q.B.copy(q.b).applyMatrix4(m),q.r]}):()=>{const c=Mc(),h=Mh(),d=Md();return[[p1.set(0,.47,-.022).applyMatrix4(c),p2.set(0,.31,-.012).applyMatrix4(h),.062],[p3.set(0,.60,-.02).applyMatrix4(d),p4.set(0,.66,-.012).applyMatrix4(d),.098],[p5.set(-.040,.325,-.014).applyMatrix4(h),p6.set(.040,.325,-.014).applyMatrix4(h),.070],[p7.set(-.052,.44,-.026).applyMatrix4(c),p8.set(.052,.44,-.026).applyMatrix4(c),.052]]};
   const backOf=()=>{const e=Mc().elements;return bk.set(-e[8],0,-e[10]).normalize()};
-  const hang=(id,cl,M)=>{gear[id].tick.push(dt=>cl.set(M(),body(),backOf(),dt));(gear[id].cloths??=[]).push(cl)};
+  /* a cape stays behind him, however fast he turns */
+  const rear=(()=>{const iC=new THREE.Matrix4(),iH=new THREE.Matrix4(),v=V(),side=V();let c,h;const one=(p,M,I,top)=>{v.copy(p).applyMatrix4(I);if((top?v.y>.36:v.y<=.37)&&v.z>-.042){v.z=-.042;p.copy(v).applyMatrix4(M)}},hull={side,fit(p){one(p,c,iC,true);one(p,h,iH,false)}};return()=>{c=Mc();h=Mh();iC.copy(c).invert();iH.copy(h).invert();side.setFromMatrixColumn(c,0).normalize();return hull}})();
+  const hang=(id,cl,M,hull)=>{gear[id].tick.push(dt=>cl.set(M(),body(),backOf(),dt,hull?.()));(gear[id].cloths??=[]).push(cl)};
+  if(who_==='man')dressMan({on,at,polar,band,soft,both,hang,Mc,Mh,Ms,Md,meshes,C});else{
   /* dojo: headband with two tails, belt knot with two ends */
   {const red='#e23b3b',h=on('dojo','Head'),y=t=>.672+.010*Math.cos(t);put(h,band(t=>y(t)-.0095,t=>y(t)+.0095,.0035,.003),soft(red));const k=polar(PI,.662,.006);put(h,ball,std(red,{roughness:.85}),[k.x,k.y,k.z],[.013,.011,.009]);
    for(const s of[-1,1])hang('dojo',cloth(2,7,[[k.x+s*.004,k.y+.007,k.z-.003],[k.x+s*.018,k.y-.004,k.z-.003]],{len:.15,flare:1.25,mat:soft(red),drag:.975}),Md);
@@ -89,8 +106,8 @@ function tailor(meshes){
    gear.dino.tick.push(dt=>{const M=Mh();p1.copy(o).applyMatrix4(M);p2.copy(dir).transformDirection(M);p3.copy(up).transformDirection(M);p4.copy(aim).transformDirection(M);p4.x+=.16*Math.sin(clock*2.4);p4.z+=.16*Math.cos(clock*2.4);tail.set(p1,p2,p3,dt,1,p4.normalize())})}
   /* capes */
   const curve=(n,wide,y,z)=>Array.from({length:n},(_,i)=>{const u=i/(n-1)*2-1;return[wide*u,y+.030*u*u,z+.058*u*u]});
-  {const map=paint(256,256,c=>{c.fillStyle='#ffc23d';c.fillRect(0,0,256,256);c.fillStyle='#f0a030';c.fillRect(0,228,256,28)});on('hero','Spine2');hang('hero',cloth(9,10,curve(9,.098,.478,-.106),{len:.30,flare:1.65,mat:both(std('#fff',{map,roughness:.75}))}),Mc)}
-  {const map=paint(512,512,c=>{c.fillStyle='#c2243f';c.fillRect(0,0,512,512);c.fillStyle='#fff6e6';c.fillRect(0,424,512,88);c.fillRect(0,0,46,512);c.fillRect(466,0,46,512);c.fillStyle='#22202c';for(const [a,b]of[...Array.from({length:9},(_,i)=>[60+i*50,446+(i%2)*32]),...Array.from({length:8},(_,i)=>[23,24+i*52]),...Array.from({length:8},(_,i)=>[489,24+i*52])]){c.beginPath();c.ellipse(a,b,5,12,0,0,7);c.fill()}});on('king','Spine2');hang('king',cloth(9,10,curve(9,.100,.482,-.106),{len:.325,flare:1.7,mat:both(std('#fff',{map,roughness:.9}))}),Mc);
+  {const map=paint(256,256,c=>{c.fillStyle='#ffc23d';c.fillRect(0,0,256,256);c.fillStyle='#f0a030';c.fillRect(0,228,256,28)});on('hero','Spine2');hang('hero',cloth(9,10,curve(9,.098,.478,-.106),{len:.30,flare:1.65,mat:both(std('#fff',{map,roughness:.75}))}),Mc,rear)}
+  {const map=paint(512,512,c=>{c.fillStyle='#c2243f';c.fillRect(0,0,512,512);c.fillStyle='#fff6e6';c.fillRect(0,424,512,88);c.fillRect(0,0,46,512);c.fillRect(466,0,46,512);c.fillStyle='#22202c';for(const [a,b]of[...Array.from({length:9},(_,i)=>[60+i*50,446+(i%2)*32]),...Array.from({length:8},(_,i)=>[23,24+i*52]),...Array.from({length:8},(_,i)=>[489,24+i*52])]){c.beginPath();c.ellipse(a,b,5,12,0,0,7);c.fill()}});on('king','Spine2');hang('king',cloth(9,10,curve(9,.100,.482,-.106),{len:.325,flare:1.7,mat:both(std('#fff',{map,roughness:.9}))}),Mc,rear);
    /* crown */
    const gold=both(std('#ffc531',{metalness:.88,roughness:.24})),h=on('king','Head'),y0=.708;put(h,band(()=>y0,t=>y0+.016+.032*Math.pow(Math.abs(Math.cos(t*3.5)),1.6),.004,.0035,.22,140),gold);put(h,band(()=>y0-.002,()=>y0+.006,.0065,.006),gold);for(let i=0;i<7;i++){const t=i*2*PI/7,p=polar(t,y0+.004,.004),o=V(Math.sin(t),0,Math.cos(t));put(h,ball,gold,[p.x*.97+o.x*.0135,y0+.052,(p.z-C[2])*.97+C[2]+o.z*.0135],.0062);const q=polar(t+PI/7,y0+.012,.0055);put(h,ball,enamel(['#e23b3b','#2f8fe0','#35a08c'][i%3]),[q.x,y0+.013,q.z],.0052)}}
   /* moon walker: helmet, neck ring, air pack */
@@ -100,10 +117,11 @@ function tailor(meshes){
    put(h,stick,gy,[.137,.668,-.008],[.0022,.052,.0022]);gear.moon.lamp=put(h,ball,new THREE.MeshStandardMaterial({color:'#ff5a3c',emissive:'#ff3a1c'}),[.137,.724,-.008],.0065);
    const b=on('moon','Spine2');put(b,rbox(.128,.150,.055,.020),wh,[0,.398,-.094]);put(b,rbox(.100,.034,.012,.006),or,[0,.436,-.121]);for(const s of[-1,1]){put(b,new THREE.CapsuleGeometry(.019,.085,6,16),gy,[s*.034,.375,-.122]);put(b,new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s*.050,.465,-.085),V(s*.082,.492,-.070),V(s*.094,.480,-.030),V(s*.070,.452,.030)]),24,.0062,8),gy)}
    gear.moon.tick.push(()=>{gear.moon.lamp.material.emissiveIntensity=(clock%1.2)<.6?1.6:.1})}
-  for(const o of meshes)if(DYE[o.material.name]&&!dye[o.material.name])dyeable(o.material); gear.badge=meshes.filter(o=>o.material.name==='BearBadge'); gear.mats=Object.fromEntries(meshes.map(o=>[o.material.name,o.material]));
+  }
+  for(const o of meshes){const m=o.material;if(DYE[m.name]&&!dye[m.name])dyeable(m);if(m.name==='BearBadge')gear.badge.push(o);if(who_==='man'&&m.name==='Hair'&&!m.userData.hat){m.userData.hat=1;squeezable(m,C,.752)}if(DYE[m.name])gear.mats[m.name]=m}
 }
-function dress(id){ if(!WEAR[id])id='bear'; wearing=id;if(!gear.mats||dressed===id)return;dressed=id;const w=WEAR[id],put_=(n,l)=>{const u=dye[n];if(!u)return;u.uPat.value=l?l[0]:0;if(l)['uA','uB','uC','uD'].forEach((k,i)=>{if(l[i+1])u[k].value.set(l[i+1])});const m=gear.mats[n];if(m.userData.sheen)m.sheenColor.copy(l?V3C.set(l[1]).multiplyScalar(.12):m.userData.sheen)};
-  put_('Hoodie',w.top);put_('Joggers',w.legs);put_('Sneakers',w.shoes&&[1,...w.shoes]);put_('Skin',w.skin); for(const b of gear.badge)b.visible=id==='bear';
+function dress(id){ if(!WEAR[id]||(WEAR[id].who||'kid')!==who)id=hero.bare; wearing=id;if(!gear.mats[hero.dyes[0]]||dressed===id)return;dressed=id;const w=WEAR[id],put_=(n,l)=>{const u=dye[n];if(!u)return;u.uPat.value=l?l[0]:0;if(l)['uA','uB','uC','uD'].forEach((k,i)=>{if(l[i+1])u[k].value.set(l[i+1])});const m=gear.mats[n];m.roughness=(m.userData.rough??1)*(w.gloss?.[n]??1);if(m.userData.sheen)m.sheenColor.copy(l?V3C.set(l[1]).multiplyScalar(w.gloss?.[n]?0:.12):m.userData.sheen)};
+  const D=w.dye||{Hoodie:w.top,Joggers:w.legs,Sneakers:w.shoes&&[1,...w.shoes],Skin:w.skin};for(const n of hero.dyes)put_(n,D[n]); press_.value=w.hat||0;for(const b of gear.badge)b.visible=id==='bear';
   for(const k in WEAR){const g=gear[k];if(!g)continue;const v=k===id;for(const s of g.sets)s.visible=v;for(const c of g.cloths||[])c.show(v);for(const s of g.soft||[])s.show(v);for(const e of g.extra||[])e.visible=v}}
 const V3C=new THREE.Color(); let wornFace=1;
 function drawWear(dt){const g=gear[wearing];if(!g?.tick)return;if(wornFace!==boy.face){wornFace=boy.face;for(const c of g.cloths||[])c.flip(root.position.x);for(const s of g.soft||[])s.flip()}for(const f of g.tick)f(dt)}
