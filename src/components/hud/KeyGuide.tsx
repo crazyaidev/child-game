@@ -22,10 +22,12 @@ const WALK: readonly [Action, string][] = [
   ["right", "D"],
 ];
 
-/** The keys along the bottom. They light up while they are down. In a real fight they go after a while. */
+/**
+ * The keys along the bottom. They light up while they are down, and in a real fight they go after a while. What he
+ * carries has its own numbers.
+ */
 export function KeyGuide() {
   const pressed = useUi((state) => state.pressed);
-  const hasGear = useUi((state) => state.bag.length > 1);
   const round = useUi((state) => state.roundLabel);
   const padded = useUi((state) => state.padded);
   const device = useUi((state) => state.device);
@@ -53,12 +55,6 @@ export function KeyGuide() {
             {(padded && instead) || what}
           </span>
         ),
-      )}
-      {hasGear && (
-        <span>
-          <Key down={pressed.swap}>{label.swap}</Key>
-          Gear
-        </span>
       )}
     </div>
   );

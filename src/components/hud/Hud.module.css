@@ -201,19 +201,15 @@
   right: calc(var(--gutter) + var(--safe-right));
   bottom: calc(18px + var(--safe-bottom));
   left: calc(var(--gutter) + var(--safe-left));
-  display: grid;
-  grid-template-columns: minmax(260px, 1fr) auto minmax(260px, 1fr);
+  --bar: clamp(200px, 17vw, 340px);
+  display: flex;
   align-items: end;
-  gap: 16px;
+  justify-content: space-between;
   pointer-events: none;
 }
 .power {
-  max-width: 340px;
+  width: var(--bar);
   color: #fff;
-}
-.mirrored {
-  justify-self: end;
-  width: 100%;
 }
 .power > div {
   height: 16px;
@@ -236,6 +232,7 @@
 }
 .power b {
   display: block;
+  white-space: nowrap;
   margin-bottom: 5px;
   font-weight: 720;
   text-shadow:

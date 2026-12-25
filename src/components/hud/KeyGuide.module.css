@@ -1,12 +1,19 @@
+/* in the middle, between the bars for the super move */
 .keys {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px 18px;
-  padding: 9px 16px;
+  gap: 6px 11px;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--bar) - 24px);
+  padding: 6px 12px;
   background: rgb(233 236 231 / 0.94);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+  translate: -50%;
 }
 .keys > span {
   display: inline-flex;
@@ -14,8 +21,14 @@
   gap: 4px;
   white-space: nowrap;
 }
+.keys kbd {
+  min-width: 23px;
+  height: 23px;
+  padding: 0 6px;
+  font-size: 12px;
+}
 .keys kbd:last-of-type {
-  margin-right: 4px;
+  margin-right: 3px;
 }
 .brief {
   animation: go 0.5s 9s forwards;

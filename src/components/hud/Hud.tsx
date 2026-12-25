@@ -135,7 +135,7 @@ function YourPower({ hint }: { hint: string }) {
 
 function TheirPower() {
   const amount = useUi((state) => state.foe.power);
-  return amount === null ? <div /> : <Power amount={amount} hint="" right />;
+  return amount !== null && <Power amount={amount} hint="" right />;
 }
 
 /** Fills with every hit, given or guarded. A full one is a super move. */

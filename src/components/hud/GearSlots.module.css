@@ -8,7 +8,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: clamp(46px, 4.6vw, 62px);
+  width: clamp(42px, 4.3vw, 62px);
   aspect-ratio: 1;
   background: rgb(233 236 231 / 0.86);
   touch-action: none;
