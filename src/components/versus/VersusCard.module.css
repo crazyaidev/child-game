@@ -43,26 +43,27 @@
   right: 6%;
   left: auto;
 }
+/* the middle of a portrait is the middle of the body, however far the arms reach */
 .portrait {
   position: absolute;
-  right: 9%;
   bottom: 0;
+  left: 53%;
   width: auto;
   height: 82%;
   max-width: none;
   filter: drop-shadow(0 6px 14px rgb(10 14 15 / 0.4));
+  translate: -50%;
 }
 .right .portrait {
-  right: auto;
-  left: 9%;
+  left: 47%;
   scale: -1 1;
 }
 .two .portrait {
-  right: 30%;
+  left: 38%;
   height: 70%;
 }
 .two .portrait + .portrait {
-  right: 4%;
+  left: 67%;
   height: 62%;
 }
 .names {
@@ -162,12 +163,11 @@
     clip-path: polygon(0 11.3%, 100% 0, 100% 100%, 0 100%);
   }
   .portrait {
-    right: 0;
+    left: 57%;
     height: 86%;
   }
   .right .portrait {
-    left: 0;
-    bottom: 0;
+    left: 43%;
   }
   .brush {
     top: 7%;
