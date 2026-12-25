@@ -1,0 +1,19 @@
+.purse {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.purse b {
+  font-weight: 700;
+}
+.coin {
+  display: inline-block;
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  border: 0.22em solid var(--yellow-deep);
+  border-radius: 50%;
+  background: var(--yellow);
+}

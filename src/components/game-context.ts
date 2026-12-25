@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import type { Game } from "@/game/game";
-import { INITIAL_UI, type UiState, type UiStore } from "@/game/ui-state";
+import { INITIAL_UI, type Menu, type UiState, type UiStore } from "@/game/ui-state";
 
 interface GameContextValue {
   ui: UiStore;
@@ -31,6 +31,12 @@ export function useGame(): Game {
   const { game } = useGameContext();
   if (!game) throw new Error("The game hasn't started yet");
   return game;
+}
+
+/** Goes to another menu. The fight itself doesn't notice. */
+export function useOpen() {
+  const { ui } = useGameContext();
+  return (menu: Menu) => ui.set({ menu });
 }
 
 /** Wraps what a button does, so it clicks. Browsers also need the press before they allow any sound. */

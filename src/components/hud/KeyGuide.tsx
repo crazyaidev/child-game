@@ -1,6 +1,9 @@
 import { FIGHTERS } from "@/game/data/fighters";
 import type { Action } from "@/game/types";
 import { useUi } from "../game-context";
+import { cx } from "../ui/class-names";
+import { Key } from "../ui/Key";
+import s from "./KeyGuide.module.css";
 
 const GUIDE: readonly { keys: readonly [Action, string][]; label: string }[] = [
   {
@@ -18,26 +21,27 @@ const GUIDE: readonly { keys: readonly [Action, string][]; label: string }[] = [
   { keys: [["super", "Space"]], label: "Super" },
 ];
 
-/** The keys along the bottom. They light up while they are down. */
+/** The keys along the bottom. They light up while they are down. In a real fight they go after a while. */
 export function KeyGuide() {
   const pressed = useUi((state) => state.pressed);
   const hasGear = useUi((state) => state.bag.length > 1);
   const word = useUi(({ save }) => FIGHTERS[save.fighter].gearWord);
+  const label = useUi((state) => state.roundLabel);
   return (
-    <div id="keys">
+    <div key={label} className={cx(s.keys, label !== "Practice" && s.brief)}>
       {GUIDE.map(({ keys, label }) => (
         <span key={label}>
           {keys.map(([action, name]) => (
-            <kbd key={action} className={pressed[action] ? "on" : undefined}>
+            <Key key={action} down={pressed[action]}>
               {name}
-            </kbd>
+            </Key>
           ))}
           {label}
         </span>
       ))}
       {hasGear && (
         <span>
-          <kbd className={pressed.swap ? "on" : undefined}>Q</kbd>
+          <Key down={pressed.swap}>Q</Key>
           Swap {word}
         </span>
       )}

@@ -325,7 +325,7 @@ function addAlphabetBlocks(room: THREE.Group) {
       g.strokeStyle = c;
       g.strokeRect(9, 9, 110, 110);
       g.fillStyle = c;
-      g.font = lettering(600, 82);
+      g.font = lettering(82);
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText(t, 64, 70);

@@ -7,7 +7,7 @@ interface Shot {
   distance: number;
 }
 
-/** Keeps both fighters in the picture, and clear of an open menu. */
+/** Keeps everybody in the picture, and clear of an open menu. */
 export class FollowCamera {
   private x = 0;
   private y = 0.44;
@@ -19,20 +19,22 @@ export class FollowCamera {
 
   constructor(private readonly game: Game) {}
 
+  /** @param seconds real time, so it also moves while the fight is paused */
   update(seconds: number) {
     const { game } = this;
     const { camera, canvas, fog } = game.stage;
-    const { player, robot, phase, clock, calm } = game;
+    const { match, phase, clock, calm } = game;
     const width = canvas.clientWidth || 1;
     const height = canvas.clientHeight || 1;
     const shot = this.frame();
-    if (phase === "ko" && game.phaseFrame <= 70 && game.phaseFrame > 0 && !calm) {
+    const justOver = phase === "ko" || phase === "point";
+    if (justOver && match.phaseFrame <= 70 && match.phaseFrame > 0 && !calm) {
       shot.distance *= 0.86;
     }
     const slide = this.makeRoomForMenu(shot, width, height);
 
-    const airborne = player.y > 0.02 || robot.y > 0.02;
-    const speed = phase === "ko" ? 5 : airborne ? 11 : 7;
+    const airborne = [...match.players, match.robot].some((body) => body && body.y > 0.02);
+    const speed = justOver ? 5 : airborne ? 11 : 7;
     const share = this.started ? 1 - Math.exp(-seconds * speed) : 1;
     this.started = true;
     fog.near = this.distance + 0.35;
@@ -61,31 +63,49 @@ export class FollowCamera {
     return { tall, wide: tall * camera.aspect };
   }
 
+  /** Close to somebody who has just won, or lost. */
+  private closeUp(x: number, headroom: number, cheering: boolean): Shot {
+    const { tall, wide } = this.view;
+    const more = headroom - 1;
+    return {
+      x,
+      y: cheering ? 0.42 + 0.45 * more : 0.36,
+      distance: Math.max((1.12 * (1 + 0.35 * more)) / (2 * tall), 0.95 / (2 * wide)),
+    };
+  }
+
   private frame(): Shot {
     const { game } = this;
-    const { player, robot, phase, phaseFrame, fighter } = game;
+    const { match, phase, actors, headroom } = game;
     const { aspect } = game.stage.camera;
     const { tall, wide } = this.view;
-    const { x } = game.playerRoot.position;
+    const [you] = actors;
+    const { x } = you.root.position;
     if (phase === "shop") {
       return { x: x + 0.03, y: 0.45, distance: Math.max(1.18 / (2 * tall), 1.0 / (2 * wide)) };
     }
-    const won = phase === "ko" && phaseFrame > 70;
-    const lost = phase === "lost" && phaseFrame > 60;
-    if (won || lost) {
-      const headroom = fighter.headroom - 1;
-      return {
-        x: won ? x : player.x - player.facing * 0.05,
-        y: won ? 0.42 + 0.45 * headroom : 0.36,
-        distance: Math.max((1.12 * (1 + 0.35 * headroom)) / (2 * tall), 0.95 / (2 * wide)),
-      };
+    if (match.mode === "solo") {
+      if (phase === "ko" && match.phaseFrame > 70) return this.closeUp(x, headroom, true);
+      if (phase === "lost" && match.phaseFrame > 60) {
+        return this.closeUp(match.players[0].x - you.facing * 0.05, headroom, false);
+      }
     }
+    if (phase === "point" && match.phaseFrame > 70 && match.roundWinner !== null) {
+      const winner = actors.find((actor) => actor!.player.index === match.roundWinner)!;
+      return this.closeUp(winner.root.position.x, headroom, true);
+    }
+
+    const everybody = actors.filter((actor) => actor?.root.visible).map((a) => a!.root.position.x);
+    if (match.robot) everybody.push(game.robotView.rig.group.position.x);
     const upright = aspect < 0.75;
     const title = phase === "title";
-    const robotX = robot.rig.group.position.x;
-    const left = Math.min(x, robotX) - (title ? 0.36 : upright ? 0.3 : 0.42);
-    const right = Math.max(x, robotX) + (title ? 0.4 : upright ? 0.34 : 0.46);
-    const up = Math.max(player.y, robot.state === "off" ? 0 : robot.y * 0.8);
+    const left = Math.min(...everybody) - (title ? 0.36 : upright ? 0.3 : 0.42);
+    const right = Math.max(...everybody) + (title ? 0.4 : upright ? 0.34 : 0.46);
+    const { robot, players } = match;
+    const up = Math.max(
+      ...players.map(({ y }) => y),
+      !robot || robot.state === "off" ? 0 : robot.y * 0.8,
+    );
     const distance = clamp(
       Math.max((right - left) / (2 * wide), (1.16 + 0.42 * up) / (2 * tall)),
       2.2,
@@ -102,16 +122,16 @@ export class FollowCamera {
   private makeRoomForMenu(shot: Shot, width: number, height: number) {
     const { game } = this;
     const menu = game.menuElement?.getBoundingClientRect();
-    if (!menu || game.paused) return { x: 0, y: 0 };
+    if (!menu) return { x: 0, y: 0 };
     const { tall, wide } = this.view;
     if (menu.left + menu.width < width * 0.62) {
-      const taken = menu.right + 10;
-      const needed = game.phase === "title" ? 1.75 : 1.0;
+      const taken = menu.right + 36;
+      const needed = game.phase === "title" ? 1.8 : 1.0;
       shot.distance = Math.max(shot.distance, needed / (2 * wide * (1 - taken / width)));
       return { x: taken / 2, y: 0 };
     }
-    const taken = height - menu.top + 4;
-    const needed = 1.02 * (game.phase === "ko" ? game.fighter.headroom : 1);
+    const taken = height - menu.top + 26;
+    const needed = 1.02 * (game.phase === "ko" ? game.headroom : 1);
     shot.distance = Math.max(shot.distance, needed / (2 * tall * (1 - taken / height)));
     return { x: 0, y: taken / 2 };
   }

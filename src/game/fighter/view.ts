@@ -1,8 +1,12 @@
 import { LOOKS, type Expression, type Look } from "../data/fighters";
-import type { Game } from "../game";
-import { clamp, FRAME, lerp } from "../math";
+import { clamp, FRAME, lerp, PI } from "../math";
+import type { Player } from "../sim/player";
+import type { Phase } from "../types";
+import type { Actor } from "./actor";
 import type { FighterModel } from "./model";
-import { FIGHTING_YAW } from "./player";
+
+/** He faces his opponent, turned a little towards the camera. */
+const FIGHTING_YAW = PI / 2 - 0.26;
 
 /** One shape of his face, on one of its meshes. */
 interface FaceShape {
@@ -21,9 +25,12 @@ export class FighterView {
   private readonly face: Expression = {};
   private showing = "";
   private untilBlink = 2;
+  private yaw = FIGHTING_YAW;
+  /** How far he was from where he turned out to be, when an online match was corrected. It fades away. */
+  private slip = 0;
 
   constructor(
-    private readonly game: Game,
+    private readonly actor: Actor,
     readonly model: FighterModel,
   ) {
     this.shapes = model.faces.flatMap((mesh) =>
@@ -45,21 +52,28 @@ export class FighterView {
     this.model.root.updateMatrixWorld(true);
   }
 
+  /** @param metres how far he has just jumped to the right place, sideways on the mat */
+  slipBy(metres: number) {
+    this.slip = clamp(this.slip + metres, -0.4, 0.4);
+  }
+
   private place(seconds: number, alpha: number) {
-    const { game, model } = this;
-    const { player, shop } = game;
+    const { actor, model } = this;
+    const { player, game, depth } = actor;
+    const { phase, shop, mirror } = game;
+    this.slip *= Math.exp(-seconds * 14);
     model.root.position.set(
-      lerp(player.previousX, player.x, alpha),
+      (lerp(player.previousX, player.x, alpha) + this.slip) * mirror,
       lerp(player.previousY, player.y, alpha),
-      0,
+      depth,
     );
-    model.root.scale.x = player.facing;
+    model.root.scale.x = actor.facing;
     let yaw = FIGHTING_YAW;
     if (player.state === "win") yaw = 0.12;
-    else if (game.phase === "title") yaw = 0.95;
-    else if (game.phase === "shop") yaw = shop.tab === "gear" ? 0.8 : 0.42;
-    player.yaw = lerp(player.yaw, yaw, 1 - Math.exp(-seconds * 7));
-    model.figure.rotation.y = player.yaw + shop.turnBy(seconds);
+    else if (phase === "title") yaw = 0.95;
+    else if (phase === "shop") yaw = shop.tab === "gear" ? 0.8 : 0.42;
+    this.yaw = lerp(this.yaw, yaw, 1 - Math.exp(-seconds * 7));
+    model.figure.rotation.y = this.yaw + (phase === "shop" ? shop.turnBy(seconds) : 0);
   }
 
   private animate(seconds: number, alpha: number) {
@@ -71,7 +85,7 @@ export class FighterView {
       if (clip.weight < 0.05) clip.weight = 0.001;
     }
     clip.action.time = time;
-    const change = ((seconds * 60) / fadeSteps) * (this.game.hitStop > 0 ? 0 : 1);
+    const change = ((seconds * 60) / fadeSteps) * (this.actor.game.match.hitStop > 0 ? 0 : 1);
     let total = 0;
     for (const key in clips) {
       clips[key].weight = clamp(clips[key].weight + (key === name ? change : -change), 0, 1);
@@ -85,9 +99,8 @@ export class FighterView {
   }
 
   private pickClip(alpha: number): Pick {
-    const { game } = this;
+    const { player, game, clock } = this.actor;
     const { clips } = this.model;
-    const { player, clock } = game;
     const { state, move } = player;
     const frame = player.frame + alpha;
     const held = player.holdsGear ? "T" : "";
@@ -128,21 +141,29 @@ export class FighterView {
         return once("Knock", frame, 2);
       case "sit":
         return loop("Sit", clock);
+      case "bubble":
+        return loop("Sit", clock * 1.6, 5);
       case "getup":
         return once("GetUp", frame, 2);
       case "bow":
         return once("Bow", frame, 8);
       case "win":
-        return loop(game.round === 2 ? "Disco" : "HandsUp", frame * FRAME);
+        return loop(game.match.round === 2 ? "Disco" : "HandsUp", frame * FRAME);
     }
     if (game.phase === "shop" && game.shop.tab === "outfits") return loop("Groove", clock, 8);
     return loop(`Stance${held}`, clock);
   }
 
+  /** What his face says. */
+  get look() {
+    const { player, game } = this.actor;
+    return lookFor(player, game.phase, game.match.toysOnly);
+  }
+
   private pullFace(seconds: number) {
-    const { face, game } = this;
-    const look = game.look;
-    const wanted = game.fighter.looks[look] ?? LOOKS[look];
+    const { face, actor } = this;
+    const { look } = this;
+    const wanted = actor.player.fighter.looks[look] ?? LOOKS[look];
     const quick = look === "ouch" || look === "shout";
     const speed = 1 - Math.exp(-seconds * (quick ? 30 : 13));
     this.untilBlink -= seconds;
@@ -161,17 +182,22 @@ export class FighterView {
   }
 }
 
-/** The face that goes with what the fighter is doing. */
-export function lookFor({ player, phase, fighterId }: Game): Look {
-  const { state, frame, move } = player;
+/** The face that goes with what a fighter is doing. */
+function lookFor(
+  { state, frame, move, fighterId, hp }: Player,
+  phase: Phase,
+  playful: boolean,
+): Look {
   if (state === "attack") {
     if (move!.shot === "bubble" && fighterId === "kid") return "blow";
     return frame < move!.active[1] + 6 ? "shout" : "focus";
   }
+  // a pillow from a friend is only funny
+  if (playful && ["hit", "knock", "getup", "bubble"].includes(state)) return "laugh";
   if (state === "hit" || (state === "knock" && frame < 30)) return "ouch";
   if (state === "guard" || state === "guardhit") return "brace";
-  if (state === "sit" || state === "knock" || state === "getup") return "dizzy";
+  if (state === "sit" || state === "knock" || state === "getup") return playful ? "smile" : "dizzy";
   if (state === "win") return "laugh";
   if (phase === "title" || phase === "shop" || state === "bow") return "smile";
-  return player.hp < 30 ? "tired" : "focus";
+  return hp < 30 ? "tired" : "focus";
 }

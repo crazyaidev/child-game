@@ -1,0 +1,46 @@
+.callouts {
+  position: absolute;
+  z-index: 1;
+  left: calc(clamp(12px, 2.4vw, 36px) + var(--safe-left));
+  top: calc(clamp(58px, 11dvh, 88px) + clamp(36px, 6.5dvh, 56px));
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  pointer-events: none;
+}
+.combo {
+  color: var(--yellow);
+  font: 400 clamp(20px, 3.4dvh, 28px) / 1 var(--font-shout);
+  -webkit-text-stroke: 7px var(--ink);
+  paint-order: stroke fill;
+  word-spacing: -0.45em;
+  animation: land 0.16s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.combo b {
+  font-size: 2.3em;
+  font-weight: 400;
+}
+@keyframes land {
+  from {
+    scale: 1.5;
+  }
+}
+.hint {
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.hint.on {
+  opacity: 1;
+  transition: none;
+}
+@media (max-width: 700px) {
+  .callouts {
+    top: 96px;
+  }
+}

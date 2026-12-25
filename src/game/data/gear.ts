@@ -14,6 +14,8 @@ export interface Gear {
   replaces: Partial<Record<MoveId, MoveId>>;
   /** The same, when he has none left to throw. */
   empty?: Partial<Record<MoveId, MoveId>>;
+  /** Its second button, for toy fights between two players: what it does instead of kicking. */
+  heavy?: Partial<Record<MoveId, MoveId>>;
   /** Reach of the super move while he holds it. */
   whirlReach: number;
   length?: number;
@@ -26,6 +28,14 @@ export interface Gear {
   refillFrames?: number;
 }
 
+/** Kicks become swings, so in a toy fight every hit is made with a toy. */
+const heavySwing = (kick: MoveId, sweep: MoveId, fly: MoveId): Gear["heavy"] => ({
+  kick,
+  spin: kick,
+  sweep,
+  fly,
+});
+
 export const GEAR: Record<GearId, Gear> = {
   pillow: {
     owner: "kid",
@@ -34,6 +44,7 @@ export const GEAR: Record<GearId, Gear> = {
     about: "Wide, soft wallops that shove robots right across the mat.",
     ratings: [3, 2, 3],
     replaces: { jab: "pillow1", low: "pillowLow", hammer: "pillowAir" },
+    heavy: heavySwing("pillow3", "pillowLow", "pillowAir"),
     whirlReach: 0.47,
     length: 0.24,
     effect: "feather",
@@ -46,6 +57,7 @@ export const GEAR: Record<GearId, Gear> = {
     about: "Light, quick and long. Keep them at arm’s length and then some.",
     ratings: [2, 4, 5],
     replaces: { jab: "noodle1", low: "noodleLow", hammer: "noodleAir" },
+    heavy: heavySwing("noodle3", "noodleLow", "noodleAir"),
     whirlReach: 0.62,
     length: 0.44,
     sound: "bop",
@@ -57,6 +69,7 @@ export const GEAR: Record<GearId, Gear> = {
     about: "Slow, but light hits can’t stop it, and one bonk pops a guard wide open.",
     ratings: [5, 2, 1],
     replaces: { jab: "hammer1", low: "hammerLow", hammer: "hammerAir" },
+    heavy: heavySwing("hammer2", "hammerLow", "hammerAir"),
     whirlReach: 0.49,
     length: 0.235,
     sound: "squeak",
@@ -81,6 +94,7 @@ export const GEAR: Record<GearId, Gear> = {
     ammo: 4,
     refillFrames: 190,
     replaces: { jab: "splash1", low: "splashLow", hammer: "splashAir" },
+    heavy: heavySwing("splashLow", "splashLow", "splashAir"),
     empty: {},
     whirlReach: 0.38,
     longRange: true,
@@ -95,6 +109,7 @@ export const GEAR: Record<GearId, Gear> = {
     ammo: 3,
     refillFrames: 190,
     replaces: { jab: "bubble1", low: "bubbleLow", hammer: "bubbleAir" },
+    heavy: heavySwing("wandBop", "bubbleLow", "bubbleAir"),
     empty: { jab: "wandBop", low: "bubbleLow" },
     whirlReach: 0.43,
     longRange: true,
@@ -178,6 +193,15 @@ export const GEAR: Record<GearId, Gear> = {
     sound: "clank",
   },
 };
+
+/** Soft enough to swing at a friend. */
+export const SOFT_TOYS = ["pillow", "noodle", "hammer", "balloon", "bubble"] as const;
+export const isSoftToy = (id: GearId | "bare") => (SOFT_TOYS as readonly string[]).includes(id);
+
+const BALLOON_COLOURS = ["#3f9cf5", "#ff6f9f", "#ffb02e"];
+export const balloonColour = (i: number) => BALLOON_COLOURS[i % 3];
+const PAINT_COLOURS = ["#ff5a36", "#2f8fe0", "#ffc23d", "#35b56a"];
+export const paintColour = (i: number) => PAINT_COLOURS[((i % 4) + 4) % 4];
 
 export const GEAR_IDS = Object.keys(GEAR) as GearId[];
 export const AMMO_IDS = GEAR_IDS.filter((id) => GEAR[id].ammo);

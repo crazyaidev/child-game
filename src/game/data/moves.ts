@@ -1,6 +1,7 @@
 import type { Range, Triple } from "../types";
 import type { SoundId } from "../sound";
 import type { ImpactId } from "../effects/impacts";
+import { freeze } from "../sim/state";
 
 export type AttackKey = "punch" | "kick";
 export type ShotKind = "balloon" | "bubble" | "fizz";
@@ -861,9 +862,11 @@ function finish(id: MoveId, spec: MoveSpec): Move {
   return move;
 }
 
-export const MOVES = Object.fromEntries(
-  Object.entries({ ...BARE, ...GEAR }).map(([id, spec]) => [id, finish(id as MoveId, spec)]),
-) as Record<MoveId, Move>;
+export const MOVES = freeze(
+  Object.fromEntries(
+    Object.entries({ ...BARE, ...GEAR }).map(([id, spec]) => [id, finish(id as MoveId, spec)]),
+  ) as Record<MoveId, Move>,
+);
 
 /** The grown-up's bare-handed moves reach as far as his arms and legs really do. */
 const LONGER: Partial<Record<MoveId, Partial<Move>>> = {
@@ -878,6 +881,8 @@ const LONGER: Partial<Record<MoveId, Partial<Move>>> = {
   hammer: { reach: 0.34, height: [0.18, 0.68] },
   whirl: { name: "Whirlwind", reach: 0.39, height: [0.05, 0.78] },
 };
-export const GROWNUP_MOVES = Object.fromEntries(
-  Object.entries(LONGER).map(([id, own]) => [id, { ...MOVES[id as MoveId], ...own }]),
-) as Partial<Record<MoveId, Move>>;
+export const GROWNUP_MOVES = freeze(
+  Object.fromEntries(
+    Object.entries(LONGER).map(([id, own]) => [id, { ...MOVES[id as MoveId], ...own }]),
+  ) as Partial<Record<MoveId, Move>>,
+);

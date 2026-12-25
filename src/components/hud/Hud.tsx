@@ -1,75 +1,99 @@
-import { useCoarsePointer } from "../use-coarse-pointer";
+import type { ReactNode } from "react";
 import { useGame, useUi } from "../game-context";
-import { portrait } from "../ui/pictures";
-import { Purse } from "../ui/Purse";
-import { FoePortrait } from "./FoePortrait";
+import { cx } from "../ui/class-names";
+import { IconButton } from "../ui/Button";
+import { Face } from "../ui/pictures";
+import { SoundButton } from "../ui/SoundButton";
+import { useCoarsePointer } from "../use-coarse-pointer";
+import { Callouts } from "./Callouts";
+import { FoeFace } from "./FoeFace";
 import { GearSlots } from "./GearSlots";
+import s from "./Hud.module.css";
 import { KeyGuide } from "./KeyGuide";
 import { TouchControls } from "./TouchControls";
 
 /** Everything round the edges while a round or practice is on. */
 export function Hud() {
-  const inRound = useUi((state) => state.inRound);
-  const menuOpen = useUi((state) => state.menu !== null);
+  const showing = useUi((state) => state.inRound && state.menu === null);
   const thumbs = useCoarsePointer();
-  if (!inRound) return null;
+  if (!showing) return null;
   return (
     <>
-      <div id="hud">
-        <PlayerSide thumbs={thumbs} />
+      <div className={s.hud}>
+        <You thumbs={thumbs} />
         <Middle />
-        <FoeSide />
+        <Foe />
       </div>
-      {!thumbs && <KeyGuide />}
-      {thumbs && !menuOpen && <TouchControls />}
+      <Callouts />
+      {thumbs ? (
+        <TouchControls />
+      ) : (
+        <>
+          <GearSlots />
+          <KeyGuide />
+        </>
+      )}
     </>
   );
 }
 
-function PlayerSide({ thumbs }: { thumbs: boolean }) {
-  const hp = useUi((state) => state.hp);
-  const honey = useUi((state) => state.honey);
-  const mood = useUi((state) => state.mood);
-  const wears = useUi(({ save }) => save.kit[save.fighter].wears);
+function You({ thumbs }: { thumbs: boolean }) {
+  const { name, hp, honey, outfit, mood } = useUi((state) => state.you);
   return (
-    <div id="you" className={honey >= 100 ? "side you full" : "side you"}>
-      <span id="me" className="pic" style={portrait(wears, mood)} />
-      <div>
-        <b>You</b>
-        <HealthBar share={hp / 100} low={hp < 30} />
-        <div className="gauge">
-          <div className="honey">
-            <u style={{ transform: `scaleX(${honey / 100})` }} />
+    <Plate side="left" name={name} hp={hp} picture={outfit && <Face outfit={outfit} mood={mood} />}>
+      <Honey amount={honey ?? 0} hint={thumbs ? "Super ready" : "Super ready, press Space"} />
+    </Plate>
+  );
+}
+
+function Foe() {
+  const { name, hp } = useUi((state) => state.foe);
+  return <Plate side="right" name={name} hp={hp} picture={<FoeFace />} />;
+}
+
+/** A face on a foam tile, whose knob plugs into the health bar. */
+function Plate({
+  side,
+  name,
+  hp,
+  picture,
+  children,
+}: {
+  side: "left" | "right";
+  name: string;
+  /** From 0 to 1. */
+  hp: number;
+  picture: ReactNode;
+  children?: ReactNode;
+}) {
+  const style = { transform: `scaleX(${hp})` };
+  return (
+    <div className={cx(s.plate, side === "right" && s.mirrored)}>
+      <div className={s.tile}>{picture}</div>
+      <div className={s.info}>
+        <b className={s.name}>{name}</b>
+        <div className={s.hp}>
+          <div>
+            {/* the pale bar follows a little later, so you see what a hit took */}
+            <i className={s.lost} style={style} />
+            <i className={cx(s.fill, hp < 0.3 && s.low)} style={style} />
           </div>
-          <div id="ready">Super ready{!thumbs && <span>, press Space</span>}</div>
         </div>
-        {!thumbs && <GearSlots />}
+        {children}
       </div>
     </div>
   );
 }
 
-function FoeSide() {
-  const name = useUi((state) => state.foeName);
-  const share = useUi((state) => state.foeHp);
+/** Fills with every hit. A full one is a super move. */
+function Honey({ amount, hint }: { amount: number; hint: string }) {
+  const full = amount >= 100;
   return (
-    <div className="side foe">
-      <FoePortrait />
+    <div className={cx(s.honey, full && s.full)}>
       <div>
-        <b id="foe">{name}</b>
-        <HealthBar share={share} />
+        <i style={{ transform: `scaleX(${amount / 100})` }} />
       </div>
-    </div>
-  );
-}
-
-/** The pale bar behind it follows a little later, so you see what a hit took. */
-function HealthBar({ share, low = false }: { share: number; low?: boolean }) {
-  const style = { transform: `scaleX(${share})` };
-  return (
-    <div className="hp">
-      <i style={style} />
-      <u className={low ? "low" : undefined} style={style} />
+      {full && <span>{hint}</span>}
     </div>
   );
 }
@@ -77,43 +101,21 @@ function HealthBar({ share, low = false }: { share: number; low?: boolean }) {
 function Middle() {
   const game = useGame();
   const label = useUi((state) => state.roundLabel);
-  const soundOn = useUi((state) => state.soundOn);
   return (
-    <div id="mid">
-      <span id="round">{label}</span>
-      <div>
-        <button
-          id="pause"
-          aria-label="Pause"
+    <div className={s.middle}>
+      <span className={s.round}>{label}</span>
+      <div className={s.buttons}>
+        <IconButton
+          icon="pause"
+          label="Pause"
           onClick={(event) => {
             // or Space, the super move, would press it again
             event.currentTarget.blur();
-            game.pause(!game.paused);
+            game.pause();
           }}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden>
-            <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
-          </svg>
-        </button>
-        <button
-          id="mute"
-          aria-label="Sound"
-          aria-pressed={soundOn}
-          onClick={(event) => {
-            event.currentTarget.blur();
-            game.toggleSound();
-          }}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden>
-            <path d="M3 9v6h4l5 5V4L7 9H3z" />
-            <path
-              d="M15 8.5v7a4 4 0 0 0 0-7zM15 3.5v2.2a7 7 0 0 1 0 12.6v2.2a9 9 0 0 0 0-17z"
-              opacity={soundOn ? 1 : 0.15}
-            />
-          </svg>
-        </button>
+        />
+        <SoundButton className={s.sound} />
       </div>
-      <Purse />
     </div>
   );
 }

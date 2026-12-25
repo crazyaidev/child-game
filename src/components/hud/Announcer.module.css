@@ -1,0 +1,61 @@
+.stage {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.strip {
+  --face: var(--yellow);
+  --knob: clamp(40px, 7dvh, 60px);
+  position: absolute;
+  inset: 16.5% 0 auto;
+  display: grid;
+  place-items: center;
+  height: clamp(64px, 12dvh, 104px);
+  background: var(--face);
+  color: var(--ink);
+  font: 400 min(clamp(28px, 7.4dvh, 64px), 6.4vw) / 1 var(--font-shout);
+  white-space: nowrap;
+  animation:
+    roll-out 0.2s cubic-bezier(0.2, 0.8, 0.3, 1),
+    roll-up 0.18s calc(var(--time) - 0.18s) cubic-bezier(0.6, 0, 0.8, 0.3) forwards;
+}
+.strip::before,
+.strip::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(var(--knob) / 3);
+  background: var(--face);
+}
+.strip::before {
+  bottom: calc(100% - 1px);
+  mask: var(--knobs-top) 50% 0 / var(--knob) 100% repeat-x;
+}
+.strip::after {
+  top: calc(100% - 1px);
+  mask: var(--knobs-bottom) 50% 0 / var(--knob) 100% repeat-x;
+}
+.won {
+  --face: var(--blue);
+  color: var(--paper);
+}
+.lost {
+  --face: var(--red);
+  color: var(--paper);
+}
+@keyframes roll-out {
+  from {
+    clip-path: inset(-40px 100% -40px 0);
+  }
+  to {
+    clip-path: inset(-40px 0 -40px 0);
+  }
+}
+@keyframes roll-up {
+  to {
+    clip-path: inset(-40px 0 -40px 100%);
+  }
+}

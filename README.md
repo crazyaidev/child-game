@@ -54,21 +54,23 @@ Credits, gear and outfits are saved in the browser, separately for each web addr
 
 ## Where things are
 
-| Folder                               | What it holds                                                               |
-| ------------------------------------ | --------------------------------------------------------------------------- |
-| `src/app`                            | The page, its title and icon, and the fonts                                 |
-| `src/components`                     | The interface in React: `menus`, `hud` (bars, keys, touch buttons) and `ui` |
-| `src/styles`                         | The CSS for them                                                            |
-| `src/assets`                         | The two 3D fighters, the portraits and the shop pictures                    |
-| `src/game`                           | The game itself, without any React                                          |
-| `src/game/data`                      | All the numbers: moves, gear, outfits, robots, difficulty levels, prices    |
-| `src/game/fighter`, `robots`, `gear` | How the fighter, the robots and the toys and tools behave and look          |
-| `src/game/outfits`, `physics`        | The outfits, and the cloth and soft parts on them                           |
-| `src/game/scene`, `effects`          | The playroom, light and camera, and the stars, splashes and shadows         |
+| Folder                       | What it holds                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------------- |
+| `src/app`                    | The page, its title and icon, and the fonts                                      |
+| `src/components/screens`     | The menus: start, fighter, shop, pause, results and controls                     |
+| `src/components/hud`         | What you see during a fight: health, gear, keys, touch buttons and the big words |
+| `src/components/foam`, `ui`  | The parts that all screens are built from: mat panels, letter tiles, buttons     |
+| `src/styles`                 | Colours, type and spacing, in `tokens.css`                                       |
+| `src/assets`                 | The two 3D fighters, the portraits and the shop pictures                         |
+| `src/game/sim`               | The fight itself, without any drawing or sound                                   |
+| `src/game/data`              | All the numbers: moves, gear, outfits, robots, difficulty levels, prices         |
+| `src/game/fighter`, `robots` | How the fighters and the robots look and move                                    |
+| `src/game/gear`, `outfits`   | How the toys, the tools and the clothes look                                     |
+| `src/game/scene`, `effects`  | The playroom, light and camera, and the stars, splashes and shadows              |
 
-`src/game/game.ts` runs everything, sixty steps a second. It tells the interface what to show through the small store in `src/game/ui-state.ts`. The React components read that store, and call the game when a button is pressed.
+`src/game/sim/match.ts` is the fight, sixty steps a second. With the same seed and the same keys it always goes the same way. `src/game/game.ts` is everything around it: it draws the match, plays its sounds, and tells the interface what to show through the small store in `src/game/ui-state.ts`. The React components read that store, and call the game when a button is pressed.
 
-To change how something plays, start in `src/game/data`. A new price, a stronger kick or a slower robot is one number there.
+To change how something plays, start in `src/game/data`. A new price, a stronger kick or a slower robot is one number there. To change how the menus look, start in `src/styles/tokens.css`.
 
 ## Commands
 
@@ -83,6 +85,6 @@ To change how something plays, start in `src/game/data`. A new price, a stronger
 
 With `NEXT_PUBLIC_DEBUG=1` set, the running game is available as `game` in the browser's console. `game.fight(2)`, for example, goes straight to Big Clunk.
 
-## Fonts
+## Fonts and icons
 
-Fredoka and Nunito come with the project under the SIL Open Font License. Their licences are next to them in `src/app/fonts`.
+Rubik and Rubik Mono One come with the project under the SIL Open Font License. Their licences are next to them in `src/app/fonts`. The icons are from [Phosphor](https://phosphoricons.com), under the MIT licence.

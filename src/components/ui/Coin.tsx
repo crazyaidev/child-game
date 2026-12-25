@@ -1,1 +1,3 @@
-export const Coin = () => <i className="coin" aria-hidden />;
+import s from "./Purse.module.css";
+
+export const Coin = () => <i className={s.coin} aria-hidden />;

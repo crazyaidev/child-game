@@ -1,3 +1,4 @@
+import { freeze } from "../sim/state";
 import type { SoundId } from "../sound";
 import type { Range, Triple } from "../types";
 
@@ -129,7 +130,7 @@ const CLUNK_IDLE: Pose = {
   fz: -0.22,
 };
 
-export const FOES: readonly Foe[] = [
+export const FOES: readonly Foe[] = freeze([
   {
     kind: "tick",
     name: "Tick-Tock",
@@ -707,4 +708,4 @@ export const FOES: readonly Foe[] = [
       },
     ],
   },
-];
+]);

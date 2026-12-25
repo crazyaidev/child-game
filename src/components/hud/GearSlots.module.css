@@ -1,0 +1,61 @@
+.slots {
+  position: absolute;
+  z-index: 2;
+  left: calc(clamp(10px, 1.6vw, 24px) + var(--safe-left));
+  bottom: calc(clamp(14px, 2.6dvh, 24px) + var(--safe-bottom));
+  display: flex;
+  gap: 8px;
+}
+.slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(54px, 8.4dvh, 68px);
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--cloud);
+  box-shadow: 0 5px 0 #a9b1e6;
+  color: var(--ink);
+  touch-action: none;
+  transition: translate 0.12s;
+}
+.slot > i {
+  width: 88%;
+}
+.on {
+  translate: 0 -8px;
+  background: var(--yellow);
+  box-shadow: 0 5px 0 var(--yellow-deep);
+}
+.slot kbd {
+  position: absolute;
+  left: -5px;
+  top: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 13px/1 var(--font-text);
+}
+.pips {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.pips i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: rgb(20 24 82/0.25);
+}
+.pips .full {
+  background: var(--blue);
+  box-shadow: 0 0 0 1.5px var(--paper);
+}

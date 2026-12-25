@@ -1,7 +1,8 @@
 import type { Pose } from "../data/foes";
 import { clamp, ease, lerp, PI } from "../math";
 import type { Expression } from "./face";
-import type { Robot } from "./robot";
+import type { Robot } from "../sim/robot";
+import type { RobotRig } from "./rig";
 
 const KEYS = [
   "bx",
@@ -25,14 +26,19 @@ const KEYS = [
   "fz",
 ] as const satisfies readonly (keyof Pose)[];
 
-/** Turns what a robot is doing into a pose, and glides his body towards it. */
-export function poseRobot(robot: Robot, time: number) {
+/**
+ * Turns what a robot is doing into a pose, and glides his body towards it.
+ *
+ * @param now the pose he has on screen
+ * @param time steps of the current phase, in seconds
+ */
+export function poseRobot(robot: Robot, rig: RobotRig, now: Pose, time: number) {
   const pose = { ...robot.foe.idle };
   const speed = shape(robot, pose, time);
-  for (const key of KEYS) robot.pose[key] = lerp(robot.pose[key], pose[key], speed);
-  robot.rig.pose(robot.pose);
-  robot.rig.face.show(expressionOf(robot, time));
-  turnKeyAndDial(robot, time);
+  for (const key of KEYS) now[key] = lerp(now[key], pose[key], speed);
+  rig.pose(now);
+  rig.face.show(expressionOf(robot, time));
+  turnKeyAndDial(robot, rig, time);
 }
 
 /** Changes `q` from standing still to what he is doing. Returns how fast to get there, from 0 to 1. */
@@ -200,7 +206,7 @@ export function expressionOf(robot: Robot, time: number): Expression {
 }
 
 /** The key on his back turns more slowly as he winds down, and so do the hands of his dial. */
-function turnKeyAndDial({ rig, state, hp, maxHp, foe }: Robot, time: number) {
+function turnKeyAndDial({ state, hp, maxHp, foe }: Robot, rig: RobotRig, time: number) {
   const wind = hp / maxHp;
   if (state !== "off") rig.key.rotateY(-(0.04 + 0.1 * wind));
   const { h: hour, m: minute } = rig.dial;

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { FRAME } from "../math";
-import type { Random } from "../random";
+import type { Random } from "../sim/random";
 import { matte, put } from "./parts";
 
 type Plush = "bear" | "bunny" | "duck" | "penguin" | "elephant";

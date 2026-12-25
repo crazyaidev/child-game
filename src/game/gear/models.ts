@@ -216,9 +216,6 @@ export function yoyo() {
   return { group: g, reel, string: new THREE.Mesh(stick, red) };
 }
 
-const BALLOON_COLOURS = ["#3f9cf5", "#ff6f9f", "#ffb02e"];
-export const balloonColour = (i: number) => BALLOON_COLOURS[i % 3];
-
 /** Something thrown whose colour changes from one to the next. */
 export interface Thrown {
   group: THREE.Group;
@@ -456,7 +453,7 @@ export function tapeMeasure() {
     c.fillStyle = "#d63b2b";
     c.fillRect(0, 84, 128, 18);
     c.fillStyle = "#1b2138";
-    c.font = lettering(600, 60);
+    c.font = lettering(42);
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillText("5m", 64, 50);
@@ -500,9 +497,6 @@ export function tapeMeasure() {
   const hook = new THREE.Mesh(roundedBox(0.0035, 0.02, 0.024, 0.0015), chrome);
   return { group: g, mouth, blade, hook, marks };
 }
-
-const PAINT_COLOURS = ["#ff5a36", "#2f8fe0", "#ffc23d", "#35b56a"];
-export const paintColour = (i: number) => PAINT_COLOURS[((i % 4) + 4) % 4];
 
 export function paintCan(): Thrown {
   const g = new THREE.Group();

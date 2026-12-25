@@ -1,20 +1,18 @@
 import * as THREE from "three";
+import { balloonColour, paintColour } from "../data/gear";
 import type { Move } from "../data/moves";
-import type { Hand } from "../fighter/player";
-import type { Game } from "../game";
-import { clamp, ease, lerp, PI } from "../math";
+import type { Actor } from "../fighter/actor";
+import { clamp, lerp, PI } from "../math";
 import type { SoftBody } from "../physics/soft-body";
 import { hoop, matte, put, span, vec } from "../scene/parts";
+import { cordOut } from "../sim/cord";
+import type { Hand } from "../sim/player";
 import type { Facing, GearId } from "../types";
-import { cordOut } from "./cord";
 import * as models from "./models";
-import type { Shot } from "./shots";
 
 const SOFT = ["pillow", "noodle"] as const;
-const MOST_THROWN = 4;
-const MOST_BUBBLES = 6;
 
-/** Shows what the fighter holds, and what has left his hand. */
+/** Shows what a fighter holds. */
 export class GearView {
   /** Where his fist is, which way the gear leaves it, and which way the palm looks. */
   readonly gripAt = vec();
@@ -33,18 +31,17 @@ export class GearView {
   private readonly yoyoLoop: THREE.Mesh;
   private readonly balloon = models.waterBalloon();
   private readonly can = models.paintCan();
-  private readonly balloonsInAir: models.Thrown[];
-  private readonly cansInAir: models.Thrown[];
-  private readonly bubbles: THREE.Sprite[];
-  /** The big bubble or heap of foam round a robot. */
-  private readonly trap: THREE.Sprite;
   private readonly cordEnd = vec();
   private facing: Facing = 1;
   private reelTurn = 0;
+  /** 0 is put away, 1 is out. */
+  private out = 1;
   private wasAway = false;
+  private lastHand: Hand = "bare";
+  private hadNone = false;
 
-  constructor(private readonly game: Game) {
-    const { scene } = game.stage;
+  constructor(private readonly actor: Actor) {
+    const { scene } = actor.game.stage;
     this.soft = { pillow: models.pillow(scene), noodle: models.noodle(scene) };
     this.rigid = {
       hammer: this.hammer.group,
@@ -79,29 +76,6 @@ export class GearView {
     }
     scene.add(this.yoyo.group, this.yoyo.string, blade, hook);
 
-    const spare = (make: () => models.Thrown) =>
-      Array.from({ length: MOST_THROWN }, () => {
-        const thrown = make();
-        thrown.group.visible = false;
-        scene.add(thrown.group);
-        return thrown;
-      });
-    this.balloonsInAir = spare(models.waterBalloon);
-    this.cansInAir = spare(models.paintCan);
-
-    const { soap } = game.particles.pictures;
-    const sprite = () => {
-      const made = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: soap, transparent: true, depthWrite: false }),
-      );
-      made.visible = false;
-      made.renderOrder = 3;
-      scene.add(made);
-      return made;
-    };
-    this.bubbles = Array.from({ length: MOST_BUBBLES }, sprite);
-    this.trap = sprite();
-
     // gear stands along the thumb, a little towards the fingers
     const up = THUMB.clone()
       .multiplyScalar(Math.cos(0.436))
@@ -110,6 +84,20 @@ export class GearView {
     this.hand.quaternion.setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(vec().crossVectors(up, PALM).normalize(), up, PALM),
     );
+  }
+
+  /** He takes it out again, for a new round. */
+  putAway() {
+    this.out = 0;
+  }
+
+  /** Nobody is holding anything. */
+  hide() {
+    for (const id of SOFT) this.soft[id].show(false);
+    const { group, string } = this.yoyo;
+    for (const object of [group, string, this.yoyoLoop, this.tape.blade, this.tape.hook]) {
+      object.visible = false;
+    }
   }
 
   /** Puts everything in another fighter's hand. */
@@ -132,15 +120,15 @@ export class GearView {
 
   /** @param seconds real time, so soft toys keep wobbling through a hit */
   update(seconds: number, alpha: number) {
-    const { player } = this.game;
+    const { player, facing } = this.actor;
     const { hand } = player;
     const move = player.state === "attack" ? player.move : null;
     const size = this.sizeInHand(seconds);
     const shown = size > 0.02;
     this.findGrip();
 
-    if (this.facing !== player.facing) {
-      this.facing = player.facing;
+    if (this.facing !== facing) {
+      this.facing = facing;
       for (const id of SOFT) this.soft[id].mirror();
     }
     for (const id of SOFT) {
@@ -153,26 +141,28 @@ export class GearView {
       group.scale.setScalar(Math.max(0.01, size));
     }
     this.turnHead(hand, move, seconds);
-    if (hand === "paint") this.can.colour.set(models.paintColour(player.ammo.paint!));
-    if (hand === "balloon") this.balloon.colour.set(models.balloonColour(player.ammo.balloon!));
+    if (hand === "paint") this.can.colour.set(paintColour(player.ammo.paint!));
+    if (hand === "balloon") this.balloon.colour.set(balloonColour(player.ammo.balloon!));
     if (hand === "foam") this.blowFoam(move);
     this.drawTape(shown && hand === "tape", size, move, alpha);
     this.drawYoyo(shown && hand === "yoyo", size, move, seconds, alpha);
-    this.drawThrown(this.balloonsInAir, "balloon", alpha);
-    this.drawThrown(this.cansInAir, "paint", alpha);
-    this.drawBubbles(alpha);
-    this.drawTrap();
   }
 
-  /** It springs open when he takes it out. */
+  /** It springs open when he takes it out, and when there is something to throw again. */
   private sizeInHand(seconds: number) {
-    const { player, sound } = this.game;
+    const { player, game } = this.actor;
+    const { hand } = player;
+    const none = hand !== "bare" && player.ammo[hand] === 0;
+    if (hand !== this.lastHand || (this.hadNone && !none)) this.out = 0;
+    this.lastHand = hand;
+    this.hadNone = none;
+
     const away = player.gearAway;
-    if (away && !this.wasAway && player.hand !== "bare") sound.play("swap");
+    if (away && !this.wasAway && hand !== "bare") game.sound.play("swap");
     this.wasAway = away;
-    player.gearOut = clamp(player.gearOut + (away ? -8 : 5) * seconds, 0, 1);
+    this.out = clamp(this.out + (away ? -8 : 5) * seconds, 0, 1);
     if (!player.holdsGear) return 0;
-    const out = player.gearOut;
+    const { out } = this;
     return out < 1 ? 1 + 2.7 * (out - 1) ** 3 + 1.7 * (out - 1) ** 2 : 1;
   }
 
@@ -196,8 +186,9 @@ export class GearView {
   }
 
   private blowFoam(move: Move | null) {
-    const { player, particles, random, hitStop } = this.game;
-    if (move?.shot !== "bubble" || hitStop > 0) return;
+    const { player, facing, game } = this.actor;
+    const { particles, random, match } = game;
+    if (move?.shot !== "bubble" || match.hitStop > 0) return;
     const blows = player.frame >= move.releaseAt! - 2 && player.frame < move.releaseAt! + 9;
     if (!blows) return;
     this.extinguisher.nozzle.getWorldPosition(spot);
@@ -206,7 +197,7 @@ export class GearView {
         x: spot.x,
         y: spot.y,
         z: spot.z + 0.02,
-        vx: player.facing * (1.3 + random.next() * 1.5),
+        vx: facing * (1.3 + random.next() * 1.5),
         vy: (random.next() - 0.4) * 0.6,
         gravity: 0.5,
         angle: random.next() * 6,
@@ -222,14 +213,14 @@ export class GearView {
     const slope = move.cordSlope ?? 0;
     const flat = 1 / Math.hypot(1, slope);
     this.cordEnd.set(
-      this.gripAt.x + this.game.player.facing * flat * (move.cordLength! * out + 0.03),
+      this.gripAt.x + this.actor.facing * flat * (move.cordLength! * out + 0.03),
       this.gripAt.y + slope * flat * move.cordLength! * out,
       this.gripAt.z,
     );
   }
 
   private outNow(move: Move | null, alpha: number) {
-    return move?.cord ? cordOut(move, (this.game.player.frame + alpha) * move.rate) : 0;
+    return move?.cord ? cordOut(move, (this.actor.player.frame + alpha) * move.rate) : 0;
   }
 
   private drawTape(shown: boolean, size: number, move: Move | null, alpha: number) {
@@ -271,16 +262,16 @@ export class GearView {
     const { group, reel, string } = this.yoyo;
     group.visible = string.visible = this.yoyoLoop.visible = shown;
     if (!shown) return;
-    const { player, phase, clock } = this.game;
+    const { player, facing, clock, game } = this.actor;
     const out = this.outNow(move, alpha);
     if (out > 0) {
       this.castTo(move!, out);
       this.reelTurn += seconds * 34;
     } else {
       const drop = 0.5 - 0.5 * Math.cos(clock * 4.4);
-      const relaxed = player.state === "stance" || player.state === "walk" || phase === "shop";
+      const relaxed = player.state === "stance" || player.state === "walk" || game.phase === "shop";
       this.cordEnd.set(
-        this.gripAt.x + player.facing * 0.015,
+        this.gripAt.x + facing * 0.015,
         this.gripAt.y - 0.05 - 0.12 * drop * (relaxed ? 1 : 0.35),
         this.gripAt.z + 0.02,
       );
@@ -291,71 +282,6 @@ export class GearView {
     group.scale.setScalar(Math.max(0.01, size));
     reel.rotation.z = -this.reelTurn;
     span(string, this.gripAt, group.position, 0.003);
-  }
-
-  private drawThrown(spares: readonly models.Thrown[], gear: GearId, alpha: number) {
-    const shots = this.game.shots.list.filter((s) => s.kind === "balloon" && s.gear === gear);
-    spares.forEach((thrown, i) => {
-      const shot = shots[i];
-      thrown.group.visible = !!shot;
-      if (!shot) return;
-      placeAt(thrown.group, shot, alpha, 0.06);
-      if (gear === "paint") {
-        const spin = shot.skids ? 0.34 : 0.22;
-        thrown.group.rotation.z = -(shot.age + alpha) * spin * shot.direction;
-        thrown.body!.rotation.set(shot.skids ? PI / 2 : 0, 0, 0);
-        thrown.colour.set(shot.tint!);
-      } else {
-        const wobble = 0.07 * Math.sin(shot.age * 0.9);
-        thrown.group.rotation.z = -shot.age * 0.16 * shot.direction;
-        thrown.group.scale.set(1 + wobble, 1 - wobble, 1);
-        thrown.colour.set(models.balloonColour(shot.hue));
-      }
-    });
-  }
-
-  private drawBubbles(alpha: number) {
-    const { shots, clock, particles } = this.game;
-    const flying = shots.list.filter((shot) => shot.kind !== "balloon");
-    this.bubbles.forEach((sprite, i) => {
-      const shot = flying[i];
-      sprite.visible = !!shot;
-      if (!shot) return;
-      const foam = shot.gear === "foam";
-      const wobble = 0.05 * Math.sin(clock * 9 + shot.hue);
-      const size = shot.radius * 2.1;
-      placeAt(sprite, shot, alpha, 0.12);
-      sprite.scale.set(size * (1 + wobble), size * (1 - wobble), 1);
-      sprite.material.map = foam ? particles.pictures.puff : particles.pictures.soap;
-      sprite.material.rotation = foam ? shot.age * 0.05 : 0;
-      sprite.material.opacity = 1;
-    });
-  }
-
-  private drawTrap() {
-    const { trap } = this;
-    const { robot, clock, particles } = this.game;
-    trap.visible = robot.state === "bubble";
-    if (!trap.visible) return;
-    const { foe } = robot;
-    const at = robot.rig.group.position;
-    const foam = robot.trapGear === "foam";
-    const grown = 0.6 + 0.4 * ease.out(Math.min(1, robot.frame / 9));
-    const wobble = 0.03 * Math.sin(clock * 7) + ((0.1 * robot.wobble) / 12) * Math.sin(clock * 60);
-    trap.material.map = foam ? particles.pictures.heap : particles.pictures.soap;
-    trap.material.rotation = 0;
-    // it flickers when it is about to go
-    trap.material.opacity = robot.trapFor < 34 && robot.trapFor % 8 < 4 ? 0.82 : 1;
-    if (foam) {
-      const width = foe.halfWidth * 3.3 + 0.1;
-      const height = foe.height * 0.74 * grown;
-      trap.position.set(at.x, height * 0.47, 0.42);
-      trap.scale.set(width * grown * (1 + wobble * 0.6), height * (1 - wobble * 0.6), 1);
-    } else {
-      const size = Math.max(foe.height * 0.62, foe.halfWidth * 1.7) * 2 * grown;
-      trap.position.set(at.x, at.y + foe.height * 0.47, 0.42);
-      trap.scale.set(size * (1 + wobble), size * (1 - wobble), 1);
-    }
   }
 }
 
@@ -369,7 +295,3 @@ const across = vec();
 const sideways = vec();
 const upwards = vec();
 const basis = new THREE.Matrix4();
-
-function placeAt(object: THREE.Object3D, shot: Shot, alpha: number, z: number) {
-  object.position.set(lerp(shot.previousX, shot.x, alpha), lerp(shot.previousY, shot.y, alpha), z);
-}

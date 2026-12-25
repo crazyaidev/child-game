@@ -1,0 +1,154 @@
+.card {
+  --knob: clamp(90px, 18dvh, 150px);
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  overflow: hidden;
+}
+.half {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 50%;
+  background: var(--face) var(--grain);
+  animation: 0.34s cubic-bezier(0.3, 1.25, 0.5, 1) backwards;
+}
+.left {
+  --face: var(--blue);
+  z-index: 1;
+  animation-name: from-left;
+}
+.right {
+  --face: var(--red);
+  left: 50%;
+  animation-name: from-right;
+}
+/* the seam: knobs of the left half in the right one */
+.left::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(100% - 1px);
+  width: calc(var(--knob) / 3);
+  background: var(--face);
+  mask: var(--knobs-right) 0 50% / 100% var(--knob) repeat-y;
+}
+.portrait {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: auto;
+  height: min(88%, 74vw);
+  max-width: none;
+  translate: -50% 0;
+}
+.half b {
+  position: absolute;
+  z-index: 1;
+  bottom: clamp(20px, 6dvh, 60px);
+  padding: 0.18em 0.45em 0.24em;
+  border-radius: 10px;
+  background: var(--ink);
+  font: 400 clamp(20px, 3.5vw, 52px) / 1.1 var(--font-shout);
+}
+.left b {
+  left: clamp(16px, 4vw, 64px);
+}
+.right b {
+  right: clamp(16px, 4vw, 64px);
+}
+.text {
+  position: absolute;
+  z-index: 2;
+  top: clamp(16px, 5dvh, 48px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 6px 18px 7px;
+  border-radius: 8px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: clamp(16px, 2.6dvh, 22px);
+  font-weight: 800;
+  white-space: nowrap;
+  animation: appear 0.2s 0.3s backwards;
+}
+@keyframes from-left {
+  from {
+    translate: -120% 0;
+  }
+}
+@keyframes from-right {
+  from {
+    translate: 120% 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.opening .half {
+  transition: translate 0.32s cubic-bezier(0.6, 0, 0.8, 0.4);
+}
+.opening .left {
+  translate: -120% 0;
+}
+.opening .right {
+  translate: 120% 0;
+}
+.opening .text {
+  opacity: 0;
+}
+
+/* upright: one above the other */
+@media (max-aspect-ratio: 1/1) {
+  .half {
+    inset: 0 0 auto;
+    width: auto;
+    height: 50%;
+  }
+  .left {
+    top: 50%;
+    animation-name: from-below;
+  }
+  .right {
+    left: 0;
+    animation-name: from-above;
+  }
+  .left::after {
+    inset: auto 0 calc(100% - 1px);
+    width: auto;
+    height: calc(var(--knob) / 3);
+    mask: var(--knobs-top) 50% 0 / var(--knob) 100% repeat-x;
+  }
+  .left .portrait {
+    left: 36%;
+  }
+  .right .portrait {
+    left: 64%;
+  }
+  .half b {
+    font-size: 26px;
+  }
+  .text {
+    top: calc(50% + var(--knob) / 3);
+    left: auto;
+    right: 16px;
+    translate: none;
+  }
+  .opening .left {
+    translate: 0 120%;
+  }
+  .opening .right {
+    translate: 0 -120%;
+  }
+  @keyframes from-below {
+    from {
+      translate: 0 120%;
+    }
+  }
+  @keyframes from-above {
+    from {
+      translate: 0 -120%;
+    }
+  }
+}

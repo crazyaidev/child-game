@@ -1,45 +1,54 @@
 import type { PointerEvent } from "react";
 import type { Action } from "@/game/types";
 import { useGame, useUi } from "../game-context";
+import { cx } from "../ui/class-names";
+import { Icon } from "../ui/Icon";
+import type { IconName } from "../ui/icons";
 import { GearSlots } from "./GearSlots";
+import s from "./TouchControls.module.css";
 
 interface Pad {
   action: Action;
-  label: string;
-  name?: string;
-  column?: number;
+  icon: IconName;
+  /** Shown on the button, unless its picture says enough. */
+  label?: string;
+  name: string;
 }
 
 const MOVE: readonly Pad[] = [
-  { action: "up", label: "Up", name: "Jump", column: 2 },
-  { action: "left", label: "Left", name: "Walk left", column: 1 },
-  { action: "down", label: "Down", name: "Duck" },
-  { action: "right", label: "Right", name: "Walk right" },
+  { action: "up", icon: "up", name: "Jump" },
+  { action: "left", icon: "left", name: "Walk left" },
+  { action: "down", icon: "down", name: "Duck" },
+  { action: "right", icon: "right", name: "Walk right" },
 ];
 const FIGHT: readonly Pad[] = [
-  { action: "super", label: "Super" },
-  { action: "block", label: "Block" },
-  { action: "punch", label: "Punch" },
-  { action: "kick", label: "Kick" },
+  { action: "super", icon: "super", label: "Super", name: "Super" },
+  { action: "block", icon: "shield", label: "Block", name: "Block" },
+  { action: "punch", icon: "fist", label: "Punch", name: "Punch" },
+  { action: "kick", icon: "boot", label: "Kick", name: "Kick" },
 ];
 
 /** Buttons for thumbs, in the two bottom corners. */
 export function TouchControls() {
+  const ready = useUi((state) => state.you.honey === 100);
   return (
-    <div id="touch">
-      {[MOVE, FIGHT].map((pads, i) => (
-        <div key={i} className="pad">
-          {pads.map((pad) => (
-            <TouchButton key={pad.action} {...pad} />
-          ))}
-        </div>
-      ))}
+    <div className={s.touch}>
+      <div className={s.move}>
+        {MOVE.map((pad) => (
+          <TouchButton key={pad.action} {...pad} />
+        ))}
+      </div>
+      <div className={s.fight}>
+        {FIGHT.map((pad) => (
+          <TouchButton key={pad.action} {...pad} lit={pad.action === "super" && ready} />
+        ))}
+      </div>
       <GearSlots />
     </div>
   );
 }
 
-function TouchButton({ action, label, name, column }: Pad) {
+function TouchButton({ action, icon, label, name, lit }: Pad & { lit?: boolean }) {
   const game = useGame();
   const pressed = useUi((state) => !!state.pressed[action]);
   const release = () => game.release(action, "touch");
@@ -51,14 +60,15 @@ function TouchButton({ action, label, name, column }: Pad) {
   };
   return (
     <button
-      className={pressed ? "on" : undefined}
-      style={column ? { gridColumn: column } : undefined}
+      type="button"
+      className={cx(s.button, s[action], lit && s.lit, pressed && s.on)}
       aria-label={name}
       onPointerDown={press}
       onPointerUp={release}
       onPointerCancel={release}
       onContextMenu={(event) => event.preventDefault()}
     >
+      <Icon name={icon} size={label ? 26 : 30} />
       {label}
     </button>
   );

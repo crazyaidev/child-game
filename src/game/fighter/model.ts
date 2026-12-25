@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { FIGHTERS } from "../data/fighters";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { Bones, Wearer } from "../outfits/tailor";
 import { Wardrobe } from "../outfits/wardrobe";
 import type { FighterId } from "../types";
+import type { ModelSource } from "./library";
 
 interface Clip {
   action: THREE.AnimationAction;
@@ -18,7 +18,7 @@ export interface FighterModel {
   id: FighterId;
   /** Stands on the mat, and is mirrored to turn him round. */
   root: THREE.Group;
-  /** Inside it, turned towards the robot or the camera. */
+  /** Inside it, turned towards his opponent or the camera. */
   figure: THREE.Object3D;
   bones: Bones;
   /** The meshes that can pull faces. */
@@ -28,31 +28,29 @@ export interface FighterModel {
   wardrobe: Wardrobe;
 }
 
-/** @param onProgress told how much has arrived, from 0 to 99 */
-export async function loadFighter(
+/** Makes a copy of a fighter that can move and dress on its own. Shapes and pictures are shared between copies. */
+export function dressModel(
   id: FighterId,
+  source: ModelSource,
   scene: THREE.Scene,
   wearer: Wearer,
-  onProgress: (percent: number) => void,
-  signal: AbortSignal,
-): Promise<FighterModel> {
-  const { model, bytes } = FIGHTERS[id];
-  const data = await download(model, bytes, onProgress, signal);
-  const gltf = await new GLTFLoader().parseAsync(data, "");
-  signal.throwIfAborted();
-
+): FighterModel {
+  const figure = clone(source.scene);
   const root = new THREE.Group();
   root.visible = false;
-  root.add(gltf.scene);
+  root.add(figure);
   scene.add(root);
 
   const bones: Bones = {};
   const faces: THREE.Mesh[] = [];
   const skins: THREE.SkinnedMesh[] = [];
-  gltf.scene.traverse((object) => {
+  const materials = new Map<THREE.Material, THREE.Material>();
+  figure.traverse((object) => {
     if (object instanceof THREE.Bone) bones[object.name] = object;
     if (!(object instanceof THREE.Mesh)) return;
-    const material = object.material as THREE.Material;
+    const shared = object.material as THREE.Material;
+    if (!materials.has(shared)) materials.set(shared, shared.clone());
+    const material = (object.material = materials.get(shared)!);
     const glass = material.name.includes("Lens");
     object.castShadow = object.receiveShadow = !glass;
     object.frustumCulled = false;
@@ -64,9 +62,9 @@ export async function loadFighter(
     if (object instanceof THREE.SkinnedMesh) skins.push(object);
   });
 
-  const mixer = new THREE.AnimationMixer(gltf.scene);
+  const mixer = new THREE.AnimationMixer(figure);
   const clips: Record<string, Clip> = {};
-  for (const animation of gltf.animations) {
+  for (const animation of source.animations) {
     const action = mixer.clipAction(animation);
     action.play();
     action.paused = true;
@@ -74,26 +72,5 @@ export async function loadFighter(
     clips[animation.name] = { action, length: animation.duration, weight: 0 };
   }
   const wardrobe = new Wardrobe(scene, id, skins, bones, wearer);
-  return { id, root, figure: gltf.scene, bones, faces, mixer, clips, wardrobe };
-}
-
-async function download(
-  url: string,
-  bytes: number,
-  onProgress: (percent: number) => void,
-  signal: AbortSignal,
-) {
-  const response = await fetch(url, { signal });
-  if (!response.ok || !response.body) throw new Error(`${response.status} for ${url}`);
-  const reader = response.body.getReader();
-  const parts: Uint8Array<ArrayBuffer>[] = [];
-  let received = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    received += value.length;
-    onProgress(Math.min(99, Math.round((received / bytes) * 100)));
-  }
-  return new Blob(parts).arrayBuffer();
+  return { id, root, figure, bones, faces, mixer, clips, wardrobe };
 }

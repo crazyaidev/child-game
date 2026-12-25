@@ -1,0 +1,25 @@
+.heading {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.heading span {
+  margin-left: 6px;
+  color: var(--mist);
+  font-weight: 500;
+}
+.outfits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.outfit {
+  width: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ink-raised);
+}
+.outfit.on {
+  background: var(--blue);
+  box-shadow: 0 0 0 3px var(--yellow);
+}

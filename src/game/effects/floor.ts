@@ -1,51 +1,50 @@
 import * as THREE from "three";
+import type { Actor } from "../fighter/actor";
 import type { Game } from "../game";
 import { lerp, PI } from "../math";
 import { put, vec } from "../scene/parts";
-import type { Facing } from "../types";
 
-/** The wave that Big Clunk sends along the floor. */
-export interface FloorWave {
-  x: number;
-  direction: Facing;
-  age: number;
-  hit: boolean;
-}
+type Shadow = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 
-/** Soft shadows under both pairs of feet, and the wave on the floor. */
+/** Soft shadows under everybody's feet, and the wave on the floor. */
 export class FloorEffects {
-  private readonly playerShadows: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[];
-  private readonly robotShadows: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[];
+  private readonly players = new Map<Actor, readonly Shadow[]>();
+  private readonly robot: readonly Shadow[];
   private readonly wave = buildWave();
 
   constructor(private readonly game: Game) {
-    const { scene } = game.stage;
-    const shadow = (width: number, depth: number) => {
-      const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, depth),
-        new THREE.MeshBasicMaterial({
-          map: game.particles.pictures.shadow,
-          transparent: true,
-          depthWrite: false,
-        }),
-      );
-      mesh.rotation.x = -PI / 2;
-      mesh.position.y = 0.0022;
-      mesh.renderOrder = 1;
-      scene.add(mesh);
-      return mesh;
-    };
-    this.playerShadows = [shadow(0.17, 0.13), shadow(0.17, 0.13)];
-    this.robotShadows = [shadow(0.22, 0.17), shadow(0.22, 0.17)];
-    scene.add(this.wave);
+    this.robot = [this.shadow(0.22, 0.17), this.shadow(0.22, 0.17)];
+    game.stage.scene.add(this.wave);
   }
 
-  drawPlayerShadows() {
-    const { bones } = this.game.view.model;
+  private shadow(width: number, depth: number) {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, depth),
+      new THREE.MeshBasicMaterial({
+        map: this.game.particles.pictures.shadow,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    mesh.rotation.x = -PI / 2;
+    mesh.position.y = 0.0022;
+    mesh.renderOrder = 1;
+    this.game.stage.scene.add(mesh);
+    return mesh;
+  }
+
+  under(actor: Actor) {
+    let shadows = this.players.get(actor);
+    if (!shadows) {
+      shadows = [this.shadow(0.17, 0.13), this.shadow(0.17, 0.13)];
+      this.players.set(actor, shadows);
+    }
+    const { bones, root } = actor;
     (["Left", "Right"] as const).forEach((side, i) => {
       bones[`${side}Foot`].getWorldPosition(heel);
       bones[`${side}ToeBase`].getWorldPosition(toe);
-      const shadow = this.playerShadows[i];
+      const shadow = shadows[i];
+      shadow.visible = root.visible;
       shadow.position.x = lerp(heel.x, toe.x, 0.5);
       shadow.position.z = lerp(heel.z, toe.z, 0.5);
       shadow.rotation.z = Math.atan2(-(toe.z - heel.z), toe.x - heel.x);
@@ -53,12 +52,13 @@ export class FloorEffects {
     });
   }
 
-  drawRobotShadows() {
-    const { rig, facing } = this.game.robot;
+  underRobot() {
+    const { rig } = this.game.robotView;
+    const { x: facing } = rig.group.scale;
     rig.shoes.forEach((shoe, i) => {
       shoe.getWorldPosition(heel);
-      const shadow = this.robotShadows[i];
-      shadow.position.x = heel.x + facing * 0.02;
+      const shadow = this.robot[i];
+      shadow.position.x = heel.x + Math.sign(facing) * 0.02;
       shadow.position.z = heel.z;
       shadow.scale.setScalar(rig.foe.scale ?? 1);
       shadow.material.opacity = Math.max(0.45, 1 - Math.max(0, heel.y) / 0.4);
@@ -67,12 +67,12 @@ export class FloorEffects {
   }
 
   drawWave() {
-    const { waves, clock } = this.game;
-    const [first] = waves;
+    const { match, clock, mirror } = this.game;
+    const [first] = match.waves;
     this.wave.visible = !!first;
     if (!first) return;
-    this.wave.position.set(first.x, 0, 0);
-    this.wave.scale.set(first.direction, 0.9 + 0.12 * Math.sin(clock * 40), 1);
+    this.wave.position.set(first.x * mirror, 0, 0);
+    this.wave.scale.set(first.direction * mirror, 0.9 + 0.12 * Math.sin(clock * 40), 1);
   }
 }
 

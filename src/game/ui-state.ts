@@ -1,7 +1,8 @@
+import type { Foe, FoeKind } from "./data/foes";
 import type { Ammo } from "./data/gear";
-import type { Hand } from "./fighter/player";
 import { creditsOf, NEW_SAVE, type Save } from "./save";
-import type { Action, FighterId, ItemId, ShopTab } from "./types";
+import type { Hand } from "./sim/player";
+import type { Action, FighterId, ItemId, OutfitId, ShopTab, Tone } from "./types";
 
 /* What the game tells the interface. The game writes it, React reads it. */
 
@@ -12,14 +13,55 @@ export interface Receipt {
 
 export type Menu =
   | { kind: "title" }
+  | { kind: "setup" }
+  | { kind: "controls"; from: Menu }
   | { kind: "paused"; practice: boolean }
-  | { kind: "won"; foe: string; next: { name: string; tip: string }; receipt: Receipt }
+  | { kind: "won"; foe: string; next: Pick<Foe, "kind" | "name" | "tip">; receipt: Receipt }
   | { kind: "champion"; seconds: number; bestSeconds: number; bestCombo: number; receipt: Receipt }
   | { kind: "lost"; foe: string; tip: string; receipt: Receipt }
   | { kind: "shop"; tab: ShopTab; picked: ItemId };
 
+/** Shown before a round: who fights whom. */
+export interface VersusCard {
+  left: Contender;
+  right: Contender;
+  text: string;
+  /** It is on its way out, and the fight can be seen again. */
+  opening: boolean;
+}
+export interface Contender {
+  name: string;
+  looks: OutfitId | FoeKind;
+}
+
 /** The portraits in assets/faces.webp, from left to right. */
 export type Mood = "calm" | "hurt" | "laughing" | "tired";
+
+/** One side of the fight display. */
+export interface SideState {
+  name: string;
+  /** From 0 to 1. */
+  hp: number;
+  /** From 0 to 100. Robots have none. */
+  honey: number | null;
+  /** What a fighter wears, for his face. Robots have a face of their own. */
+  outfit: OutfitId | null;
+  mood: Mood;
+  /** Rounds won against a friend. */
+  wins: number;
+  /** Seconds until he is back on his feet, when his partner fights on without him. */
+  backIn: number;
+}
+
+const NOBODY: SideState = {
+  name: "",
+  hp: 1,
+  honey: null,
+  outfit: null,
+  mood: "calm",
+  wins: 0,
+  backIn: 0,
+};
 
 export interface UiState {
   /** Why the game didn't start. */
@@ -37,21 +79,21 @@ export interface UiState {
   /** A round or practice is on, or its result is showing. */
   inRound: boolean;
   roundLabel: string;
-  foeName: string;
-  hp: number;
-  honey: number;
-  /** From 0 to 1. */
-  foeHp: number;
-  mood: Mood;
-  /** Changes whenever the robot's portrait has to be drawn again. */
+  you: SideState;
+  /** Whoever is on the other side: a robot, or a friend. */
+  foe: SideState;
+  /** Changes whenever the robot's face has to be drawn again. */
   foeFace: string;
   bag: readonly Hand[];
   hand: Hand;
   ammo: Ammo;
 
+  card: VersusCard | null;
   /** The big words in the middle. The number tells two of the same apart. */
-  banner: { text: string; id: number };
-  /** The combo counter, or a hint. */
+  banner: { text: string; tone: Tone; seconds: number; id: number };
+  /** Hits in a row. */
+  combo: number;
+  /** A hint about what just happened. */
   callout: string;
   /** Lit up in the key guide. */
   pressed: Readonly<Partial<Record<Action | "swap", boolean>>>;
@@ -67,16 +109,15 @@ export const INITIAL_UI: UiState = {
   soundOn: true,
   inRound: false,
   roundLabel: "",
-  foeName: "",
-  hp: 100,
-  honey: 0,
-  foeHp: 1,
-  mood: "calm",
+  you: NOBODY,
+  foe: NOBODY,
   foeFace: "",
   bag: ["bare"],
   hand: "bare",
   ammo: {},
-  banner: { text: "", id: 0 },
+  card: null,
+  banner: { text: "", tone: "go", seconds: 0, id: 0 },
+  combo: 0,
   callout: "",
   pressed: {},
 };

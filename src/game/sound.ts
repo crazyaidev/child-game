@@ -73,6 +73,13 @@ const SOUNDS = {
     tone(480, 250, 0.2, "triangle", 0.26);
     tone(150, 70, 0.14, "sine", 0.45);
   },
+  /** Two short chuckles, for when a friend gets you. */
+  giggle(tone) {
+    [620, 760, 560, 700].forEach((f, i) => tone(f, f * 1.22, 0.07, "triangle", 0.13, i * 0.075));
+  },
+  join(tone) {
+    [523, 784].forEach((f, i) => tone(f, f, 0.16, "triangle", 0.2, i * 0.1));
+  },
   super(tone, hiss) {
     tone(220, 1320, 0.5, "sawtooth", 0.1);
     tone(330, 1760, 0.5, "triangle", 0.18);

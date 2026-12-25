@@ -1,0 +1,43 @@
+.tiles {
+  display: block;
+  overflow: visible;
+}
+.tiles text {
+  font: 400 54px var(--font-shout);
+  text-anchor: middle;
+  fill: var(--paper);
+}
+.face {
+  fill: var(--tile);
+  transition: fill 0.25s;
+}
+.side {
+  fill: var(--tile-side);
+  transition: fill 0.25s;
+}
+.blue {
+  --tile: var(--blue);
+  --tile-side: var(--blue-deep);
+}
+.red {
+  --tile: var(--red);
+  --tile-side: var(--red-deep);
+}
+.green {
+  --tile: var(--green);
+  --tile-side: var(--green-deep);
+}
+.yellow {
+  --tile: var(--yellow);
+  --tile-side: var(--yellow-deep);
+}
+.tiles .yellow text {
+  fill: var(--ink);
+}
+.blank {
+  --tile: var(--ink-raised);
+  --tile-side: var(--ink-deep);
+}
+.tiles .blank text {
+  fill: var(--ink-line);
+}

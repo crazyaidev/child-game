@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ease, FRAME, lerp } from "../math";
-import type { Random } from "../random";
+import type { Random } from "../sim/random";
 import { createPictures, paintWord, type Pictures } from "./pictures";
 
 const COUNT = 120;

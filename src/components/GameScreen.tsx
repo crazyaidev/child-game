@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Game } from "@/game/game";
 import { UiStore } from "@/game/ui-state";
 import { GameContext } from "./game-context";
+import { Announcer } from "./hud/Announcer";
 import { Hud } from "./hud/Hud";
-import { Words } from "./hud/Words";
-import { CurrentMenu } from "./menus/CurrentMenu";
-import { LoadingMenu } from "./menus/LoadingMenu";
+import { CurrentScreen } from "./screens/CurrentScreen";
+import { LoadingScreen } from "./screens/LoadingScreen";
+import { VersusCard } from "./versus/VersusCard";
 
 /** The canvas with everything on top of it. The game itself, with three.js, loads once the page is there. */
 export function GameScreen() {
@@ -44,11 +45,12 @@ export function GameScreen() {
         {game ? (
           <>
             <Hud />
-            <Words />
-            <CurrentMenu />
+            <Announcer />
+            <CurrentScreen />
+            <VersusCard />
           </>
         ) : (
-          <LoadingMenu />
+          <LoadingScreen />
         )}
       </main>
     </GameContext>

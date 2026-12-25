@@ -1,4 +1,4 @@
-import type { Random } from "../random";
+import type { Random } from "../sim/random";
 import type { Particles } from "./particles";
 
 /** What a piece of gear leaves in the air when it lands. */

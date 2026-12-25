@@ -15,7 +15,7 @@ export const createPictures = () => ({
     g.closePath();
     g.lineJoin = "round";
     g.lineWidth = 9;
-    g.strokeStyle = "#10235a";
+    g.strokeStyle = "#141852";
     g.stroke();
     g.fillStyle = "#ffd44f";
     g.fill();
@@ -221,6 +221,7 @@ export const createPictures = () => ({
   }),
 });
 export type Pictures = ReturnType<typeof createPictures>;
+export type PictureId = keyof Pictures;
 
 function drawPuff(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   const light = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
@@ -246,12 +247,12 @@ export const paintWord = (t: string) =>
     g.closePath();
     g.lineJoin = "round";
     g.lineWidth = 12;
-    g.strokeStyle = "#10235a";
+    g.strokeStyle = "#141852";
     g.stroke();
     g.fillStyle = "#ffcf45";
     g.fill();
     g.rotate(-0.1);
-    g.font = lettering(600, Math.min(74, Math.round(400 / t.length)));
+    g.font = lettering(Math.min(60, Math.round(300 / t.length)));
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.lineWidth = 15;

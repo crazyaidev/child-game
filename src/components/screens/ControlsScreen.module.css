@@ -1,0 +1,29 @@
+.groups {
+  columns: 300px 2;
+  column-gap: 36px;
+}
+.group {
+  break-inside: avoid;
+  padding-bottom: 18px;
+}
+.group h3 {
+  margin-bottom: 6px;
+  font-size: 18px;
+  font-weight: 800;
+}
+.group dl > div {
+  display: grid;
+  grid-template-columns: minmax(118px, max-content) 1fr;
+  align-items: center;
+  gap: 14px;
+  min-height: 42px;
+}
+.group dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.also {
+  color: var(--mist);
+  font-size: 15px;
+}

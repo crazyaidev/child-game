@@ -1,7 +1,7 @@
 import { FIGHTERS } from "./data/fighters";
 import { fullAmmo } from "./data/gear";
-import type { Game, RoundStats } from "./game";
-import { ease, PI } from "./math";
+import type { Game } from "./game";
+import { ease, lerp, PI } from "./math";
 import { BAG_SIZE, creditsOf, isGear, ITEMS, owns, withKit } from "./save";
 import type { FighterId, GearId, ItemId, OutfitId, ShopTab } from "./types";
 import type { Menu } from "./ui-state";
@@ -14,7 +14,7 @@ export class Shop {
     grownup: { ...FIGHTERS.grownup.firstPick },
   };
   /** The result menu to go back to. Without one, the way out leads to the start menu. */
-  private cameFrom: { menu: Menu; round: number; won: boolean; stats: RoundStats } | null = null;
+  private cameFrom: { menu: Menu; round: number; won: boolean } | null = null;
   /** Steps until he shows how the gear works. */
   private showAfter = 0;
   /** What is left of his turn to show an outfit, from 1 to 0. */
@@ -28,19 +28,21 @@ export class Shop {
 
   open() {
     const { game } = this;
+    const { match, player } = game;
     const { menu } = game.ui.get();
     if (menu && ["won", "champion", "lost"].includes(menu.kind)) {
-      this.cameFrom = { menu, round: game.round, won: menu.kind !== "lost", stats: game.stats };
+      this.cameFrom = { menu, round: match.round, won: menu.kind !== "lost" };
     }
-    game.practice = false;
-    game.setPhase("shop");
-    game.clearMat();
-    game.player.reset(0);
-    game.player.honey = 0;
-    game.robot.stopAndWait(1.3);
-    game.robot.rig.group.visible = false;
-    game.input.forget();
-    game.input.letGo();
+    match.practice = false;
+    match.setPhase("shop");
+    match.clearMat();
+    game.hush();
+    player.reset(0);
+    player.honey = 0;
+    player.input.forget();
+    match.robot!.stopAndWait(1.3);
+    game.robotView.show(false);
+    game.controls.letGo();
     game.ui.set({ inRound: false });
     this.show(this.picked);
   }
@@ -54,10 +56,10 @@ export class Shop {
       game.showTitle();
       return;
     }
-    const { player, robot } = game;
     game.setUpRound(cameFrom.round);
-    game.stats = cameFrom.stats;
-    game.setPhase(cameFrom.won ? "ko" : "lost", 400);
+    const { match, player } = game;
+    const robot = match.robot!;
+    match.setPhase(cameFrom.won ? "ko" : "lost", 400);
     if (cameFrom.won) {
       robot.hp = 0;
       robot.x = robot.previousX = 0.5;
@@ -78,7 +80,11 @@ export class Shop {
 
   /** Every step while the shop is open. */
   step() {
-    if (this.showAfter > 0 && --this.showAfter === 0) this.game.input.asked.punch = 11;
+    const { player, match } = this.game;
+    if (player.state === "stance" && !match.shots.list.length) {
+      player.x = lerp(player.x, 0, 0.07);
+    }
+    if (this.showAfter > 0 && --this.showAfter === 0) player.input.ask("punch");
   }
 
   /** How far he has turned to show an outfit, in radians. */
@@ -110,12 +116,12 @@ export class Shop {
 
   private show(id: ItemId) {
     const { game } = this;
-    const { player } = game;
+    const { player, match } = game;
     this.tab = isGear(id) ? "gear" : "outfits";
     player.wanted = null;
     player.move = null;
     if (player.state !== "stance") player.go("stance");
-    game.shots.clear();
+    match.shots.clear();
     if (isGear(id)) {
       this.picks[game.fighterId].gear = id;
       game.wearOwnClothes();

@@ -1,3 +1,4 @@
+import { freeze } from "../sim/state";
 import type { LevelIndex } from "../types";
 
 /** How hard the robots try. Most values multiply a robot's own. */
@@ -30,7 +31,7 @@ export interface Level {
   pay: number;
 }
 
-export const LEVELS: readonly Level[] = [
+export const LEVELS: readonly Level[] = freeze([
   {
     name: "Easy",
     note: "Robots take their time. Wins pay a little less.",
@@ -107,7 +108,7 @@ export const LEVELS: readonly Level[] = [
     angryBelow: 0.6,
     pay: 2.2,
   },
-];
+]);
 
 export const isLevel = (value: unknown): value is LevelIndex =>
   value === 0 || value === 1 || value === 2 || value === 3;

@@ -1,0 +1,44 @@
+/*
+ * The interface is made of foam, like the puzzle mat the fighters stand on: ink-blue tiles that lock together.
+ * Colour says who or what it is about. Blue is you, red is whoever you fight, yellow is what you press.
+ */
+:root {
+  --ink: #141852;
+  --ink-raised: #20267a;
+  --ink-line: #3a44b0;
+  --ink-deep: #0b0e38;
+  --blue: #3d5cff;
+  --blue-deep: #2338c4;
+  --red: #ff4d3d;
+  --red-deep: #c42a1c;
+  --yellow: #ffcf24;
+  --yellow-deep: #d99a00;
+  --green: #25c685;
+  --green-deep: #12915d;
+  --paper: #ffffff;
+  --cloud: #e6eaff;
+  --mist: #b9c1f5;
+
+  --font-text: var(--font-rubik), system-ui, sans-serif;
+  --font-shout: var(--font-rubik-mono), var(--font-rubik), system-ui, sans-serif;
+
+  /* One knob of the mat, and the menu row next to it, are this tall. */
+  --pitch: clamp(50px, 8.9dvh, 72px);
+  --gutter: clamp(20px, 3vw, 44px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* The edges of a foam tile, one knob long. Used as masks, so they take any colour. */
+  --knobs-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 72'%3E%3Cpath d='M0 0L1 0L1 23.26A4.08 4.08 0 0 0 6.93 26.9A10.2 10.2 0 1 1 6.93 45.1A4.08 4.08 0 0 0 1 48.74L1 72L0 72Z'/%3E%3C/svg%3E");
+  --knobs-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 72'%3E%3Cpath d='M24 72L23 72L23 48.74A4.08 4.08 0 0 0 17.07 45.1A10.2 10.2 0 1 1 17.07 26.9A4.08 4.08 0 0 0 23 23.26L23 0L24 0Z'/%3E%3C/svg%3E");
+  --knobs-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 24'%3E%3Cpath d='M0 24L0 23L23.26 23A4.08 4.08 0 0 0 26.9 17.07A10.2 10.2 0 1 1 45.1 17.07A4.08 4.08 0 0 0 48.74 23L72 23L72 24Z'/%3E%3C/svg%3E");
+  --knobs-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 24'%3E%3Cpath d='M72 0L72 1L48.74 1A4.08 4.08 0 0 0 45.1 6.93A10.2 10.2 0 1 1 26.9 6.93A4.08 4.08 0 0 0 23.26 1L0 1L0 0Z'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M2 5 5 2M9 12l3-3' stroke='white' stroke-opacity='.05' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+@media (max-aspect-ratio: 1/1) {
+  :root {
+    --pitch: clamp(50px, 7.2dvh, 64px);
+  }
+}

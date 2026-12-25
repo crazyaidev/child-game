@@ -19,7 +19,15 @@ export type LevelIndex = 0 | 1 | 2 | 3;
 /** What the player can ask for, from the keyboard or the touch buttons. */
 export type Action = "left" | "right" | "up" | "down" | "punch" | "kick" | "block" | "super";
 
-export type Phase = "load" | "title" | "intro" | "fight" | "ko" | "lost" | "shop";
+/** Alone, two against the robots, or two against each other. */
+export type Mode = "solo" | "team" | "versus";
+
+/** "point" is the end of a round between two players, and "over" the end of an online match. */
+export type Phase =
+  "load" | "title" | "intro" | "fight" | "ko" | "lost" | "point" | "over" | "shop";
+
+/** What the big words are about, which picks their colour. */
+export type Tone = "go" | "won" | "lost";
 
 /** 1 is facing right, -1 is facing left. */
 export type Facing = 1 | -1;
