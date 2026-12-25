@@ -1,0 +1,205 @@
+import { FIGHTERS } from "./data/fighters";
+import { fullAmmo } from "./data/gear";
+import type { Game, RoundStats } from "./game";
+import { ease, PI } from "./math";
+import { BAG_SIZE, creditsOf, isGear, ITEMS, owns, withKit } from "./save";
+import type { FighterId, GearId, ItemId, OutfitId, ShopTab } from "./types";
+import type { Menu } from "./ui-state";
+
+/** The shop, with the fighter as a model for everything in it. */
+export class Shop {
+  tab: ShopTab = "gear";
+  private readonly picks: Record<FighterId, { gear: GearId; outfits: OutfitId }> = {
+    kid: { ...FIGHTERS.kid.firstPick },
+    grownup: { ...FIGHTERS.grownup.firstPick },
+  };
+  /** The result menu to go back to. Without one, the way out leads to the start menu. */
+  private cameFrom: { menu: Menu; round: number; won: boolean; stats: RoundStats } | null = null;
+  /** Steps until he shows how the gear works. */
+  private showAfter = 0;
+  /** What is left of his turn to show an outfit, from 1 to 0. */
+  private turn = 0;
+
+  constructor(private readonly game: Game) {}
+
+  private get picked(): ItemId {
+    return this.picks[this.game.fighterId][this.tab];
+  }
+
+  open() {
+    const { game } = this;
+    const { menu } = game.ui.get();
+    if (menu && ["won", "champion", "lost"].includes(menu.kind)) {
+      this.cameFrom = { menu, round: game.round, won: menu.kind !== "lost", stats: game.stats };
+    }
+    game.practice = false;
+    game.setPhase("shop");
+    game.clearMat();
+    game.player.reset(0);
+    game.player.honey = 0;
+    game.robot.stopAndWait(1.3);
+    game.robot.rig.group.visible = false;
+    game.input.forget();
+    game.input.letGo();
+    game.ui.set({ inRound: false });
+    this.show(this.picked);
+  }
+
+  leave() {
+    const { game, cameFrom } = this;
+    this.cameFrom = null;
+    this.stopShowing();
+    game.wearOwnClothes();
+    if (!cameFrom) {
+      game.showTitle();
+      return;
+    }
+    const { player, robot } = game;
+    game.setUpRound(cameFrom.round);
+    game.stats = cameFrom.stats;
+    game.setPhase(cameFrom.won ? "ko" : "lost", 400);
+    if (cameFrom.won) {
+      robot.hp = 0;
+      robot.x = robot.previousX = 0.5;
+      robot.go("off");
+      player.go("win");
+    } else {
+      player.hp = 0;
+      player.go("sit");
+      robot.go("win");
+    }
+    game.ui.set({ menu: cameFrom.menu });
+  }
+
+  /** From now on, the way out leads to the start menu. */
+  forgetWhereFrom() {
+    this.cameFrom = null;
+  }
+
+  /** Every step while the shop is open. */
+  step() {
+    if (this.showAfter > 0 && --this.showAfter === 0) this.game.input.asked.punch = 11;
+  }
+
+  /** How far he has turned to show an outfit, in radians. */
+  turnBy(seconds: number) {
+    if (this.turn <= 0) return 0;
+    this.turn = Math.max(0, this.turn - seconds / 1.25);
+    return this.turn > 0 ? 2 * PI * ease.inOut(1 - this.turn) : 0;
+  }
+
+  stopShowing() {
+    this.showAfter = 0;
+    this.turn = 0;
+  }
+
+  /* ---------------- looking ---------------- */
+
+  openTab(tab: ShopTab) {
+    if (tab === this.tab) return;
+    this.tab = tab;
+    this.pick(this.picked);
+  }
+
+  /** Puts something in his hand or on his back, and lets him show it. */
+  pick(id: ItemId) {
+    this.show(id);
+    if (isGear(id)) this.showAfter = 16;
+    else this.turnRound();
+  }
+
+  private show(id: ItemId) {
+    const { game } = this;
+    const { player } = game;
+    this.tab = isGear(id) ? "gear" : "outfits";
+    player.wanted = null;
+    player.move = null;
+    if (player.state !== "stance") player.go("stance");
+    game.shots.clear();
+    if (isGear(id)) {
+      this.picks[game.fighterId].gear = id;
+      game.wearOwnClothes();
+      player.bag = ["bare", id];
+      player.ammo = fullAmmo();
+      if (player.hand !== id) player.take(id);
+    } else {
+      this.picks[game.fighterId].outfits = id;
+      player.bag = ["bare"];
+      player.hand = "bare";
+      game.dress(id);
+    }
+    game.ui.set({ menu: { kind: "shop", tab: this.tab, picked: id } });
+  }
+
+  private turnRound() {
+    if (!this.game.calm) this.turn = 1;
+  }
+
+  /* ---------------- buying, carrying, wearing ---------------- */
+
+  buy(id: ItemId) {
+    const { game } = this;
+    const { save } = game;
+    const { price } = ITEMS[id];
+    if (owns(save, id) || creditsOf(save) < price) {
+      game.sound.play("deny");
+      return;
+    }
+    const bought = { ...save, paid: { ...save.paid, [id]: price } };
+    const { carries } = save.kit[game.fighterId];
+    if (isGear(id)) {
+      const room = carries.length < BAG_SIZE;
+      game.keep(room ? withKit(bought, game.fighterId, { carries: [...carries, id] }) : bought);
+      this.showAfter = 20;
+    } else {
+      game.keep(withKit(bought, game.fighterId, { wears: id }));
+      this.turnRound();
+    }
+    game.sound.play("buy");
+    game.crowd.cheer(1);
+    this.throwConfetti();
+  }
+
+  /** Takes gear along, or leaves it behind. In a full bag it takes the place of the last thing. */
+  carry(id: GearId) {
+    const { game } = this;
+    const { carries } = game.save.kit[game.fighterId];
+    if (carries.includes(id)) {
+      this.setCarries(carries.filter((other) => other !== id));
+    } else {
+      this.setCarries([...carries.slice(0, BAG_SIZE - 1), id]);
+      this.showAfter = 16;
+    }
+    game.sound.play("swap");
+  }
+
+  private setCarries(carries: readonly GearId[]) {
+    const { game } = this;
+    game.keep(withKit(game.save, game.fighterId, { carries }));
+  }
+
+  wear(id: OutfitId) {
+    const { game } = this;
+    game.keep(withKit(game.save, game.fighterId, { wears: id }));
+    game.sound.play("buy");
+    this.turnRound();
+  }
+
+  private throwConfetti() {
+    const { particles, player, random } = this.game;
+    const { star, coin } = particles.pictures;
+    for (let i = 0; i < 14; i++) {
+      particles.emit(i % 2 ? star : coin, {
+        x: player.x + (random.next() - 0.5) * 0.3,
+        y: 0.4 + random.next() * 0.3,
+        vx: (random.next() - 0.5) * 2.2,
+        vy: 1 + random.next() * 1.5,
+        gravity: 4,
+        spin: (random.next() - 0.5) * 8,
+        from: 0.08,
+        to: 0.04,
+        life: Math.trunc(40 + random.next() * 20),
+      });
+    }
+  }
+}
