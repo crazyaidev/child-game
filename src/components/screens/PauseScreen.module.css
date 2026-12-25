@@ -1,25 +1,31 @@
-.top {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(14px, 3dvh, 28px);
-  padding: clamp(18px, 4.6dvh, 44px) var(--gutter) clamp(14px, 3dvh, 28px);
-  overflow: auto;
-}
-.top h2 {
-  font-size: clamp(28px, 5.4dvh, 44px);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.025em;
-}
-.top p {
-  color: var(--mist);
-}
-.foot {
+.head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: var(--pitch);
-  padding: 0 var(--gutter);
+  padding: 12px 12px 4px 20px;
+}
+.head h2 {
+  font-size: 25px;
+  font-stretch: 108%;
+  font-weight: 780;
+}
+.head + ul {
+  flex: none;
+  padding: 0 20px 0 6px;
+}
+.more {
+  display: grid;
+  gap: 18px;
+  padding: 14px 20px 20px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+.more > p {
+  color: var(--ink-soft);
+}
+.more h3 {
+  margin-bottom: 5px;
+  font-size: 14px;
+  font-weight: 650;
 }

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { ease, FRAME, lerp } from "../math";
 import type { Random } from "../sim/random";
-import { createPictures, paintWord, type Pictures } from "./pictures";
+import { createPictures, type Pictures } from "./pictures";
 
 const COUNT = 120;
 
@@ -23,8 +23,8 @@ interface Particle {
   to: number;
   life: number;
   fullLife: number;
-  /** Springs open, as the comic words do, instead of growing slowly. */
-  pops: boolean;
+  /** Points where it flies. */
+  darts: boolean;
   bounces: boolean;
   sways: boolean;
 }
@@ -45,16 +45,15 @@ const DEFAULTS = {
   from: 0.08,
   to: 0.08,
   life: 30,
-  pops: false,
+  darts: false,
   bounces: false,
   sways: false,
 };
 
-/** Stars, dust, nuts, splashes and comic words: pictures that fly about for a moment. */
+/** Sparks, dust, splinters and splashes: pictures that fly about for a moment. */
 export class Particles {
   readonly pictures: Pictures = createPictures();
   private readonly pool: Particle[];
-  private readonly words = new Map<string, THREE.Texture>();
   private last = 0;
 
   constructor(
@@ -82,14 +81,14 @@ export class Particles {
     const image = picture.image as HTMLCanvasElement;
     p.aspect = image.width / image.height;
     const { sprite } = p;
-    const size = p.from * (p.pops ? 0.5 : 1);
+    if (p.darts) p.angle = Math.atan2(p.vy, p.vx);
     sprite.material.map = picture;
     sprite.material.color.set(tint);
     sprite.material.needsUpdate = true;
     sprite.material.rotation = p.angle;
     sprite.material.opacity = 1;
     sprite.position.set(p.x, p.y, p.z);
-    sprite.scale.set(size * p.aspect, size, 1);
+    sprite.scale.set(p.from * p.aspect, p.from, 1);
     sprite.visible = true;
   }
 
@@ -111,12 +110,11 @@ export class Particles {
         p.spin *= 0.5;
       }
       if (p.sways) p.x += Math.sin(p.life * 0.12 + p.angle) * 0.004;
-      p.angle += p.spin * FRAME;
+      if (p.darts) p.angle = Math.atan2(p.vy, p.vx);
+      else p.angle += p.spin * FRAME;
 
       const age = 1 - p.life / p.fullLife;
-      const size = p.pops
-        ? p.to * (age < 0.12 ? 0.5 + 4.2 * age : 1)
-        : lerp(p.from, p.to, ease.out(age));
+      const size = lerp(p.from, p.to, ease.out(age));
       p.sprite.position.set(p.x, p.y, p.z);
       p.sprite.scale.set(size * p.aspect, size, 1);
       p.sprite.material.rotation = p.angle;
@@ -126,70 +124,68 @@ export class Particles {
 
   /* ---------------- ready-made effects ---------------- */
 
-  /** Stars and a ring where a hit lands. */
+  /** A flare, sparks and a ring where a hit lands. */
   burst(x: number, y: number, count: number, big = false) {
     const { next } = this.random;
-    for (let i = 0; i < count; i++) {
+    const { flash, spark, ring } = this.pictures;
+    const flare = { x, y, z: 0.3, angle: next() * 6 };
+    this.emit(flash, { ...flare, from: big ? 0.3 : 0.18, to: big ? 0.6 : 0.32, life: big ? 9 : 7 });
+    for (let i = 0; i < count * 1.6; i++) {
       const angle = next() * 6.28;
-      const speed = 0.6 + next() * (big ? 1.7 : 1);
-      this.emit(this.pictures.star, {
+      const speed = (big ? 1.5 : 1) + next() * (big ? 2.4 : 1.5);
+      this.emit(spark, {
         x,
         y,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed + 0.4,
-        gravity: 3.2,
-        spin: (next() - 0.5) * 9,
-        angle: next() * 6,
-        from: big ? 0.125 : 0.085,
-        to: 0.02,
-        life: Math.trunc(20 + next() * 14),
+        vy: Math.sin(angle) * speed + 0.3,
+        gravity: 4,
+        darts: true,
+        from: big ? 0.028 : 0.02,
+        to: 0.006,
+        life: Math.trunc(11 + next() * 12),
       });
     }
-    this.emit(this.pictures.ring, { x, y, from: 0.07, to: big ? 0.62 : 0.36, life: big ? 14 : 10 });
+    if (big) this.emit(ring, { x, y, from: 0.16, to: 0.62, life: 9 });
   }
 
   dust(x: number, count = 4, speed = 0.5) {
     const { next } = this.random;
     for (let i = 0; i < count; i++) {
       this.emit(this.pictures.cloud, {
-        x: x + (next() - 0.5) * 0.1,
+        x: x + (next() - 0.5) * 0.12,
         y: 0.03,
         z: 0.05 + next() * 0.12,
         vx: (next() - 0.5) * 2 * speed,
-        vy: 0.12 + next() * 0.25,
-        gravity: -0.1,
+        vy: 0.1 + next() * 0.2,
+        gravity: -0.08,
         from: 0.05,
-        to: 0.17,
-        life: Math.trunc(22 + next() * 10),
-        tint: "#fff6e6",
+        to: 0.2,
+        life: Math.trunc(22 + next() * 14),
+        tint: this.dustTint,
       });
     }
   }
+  /** What lies on the ground here. */
+  dustTint = "#e9e4d8";
 
-  /** Nuts and chips of paint, when a robot is hit. */
-  nuts(x: number, y: number, count: number) {
+  /** Chips of wood, when a wooden man is hit. */
+  splinters(x: number, y: number, count: number) {
     const { next } = this.random;
     for (let i = 0; i < count; i++) {
-      this.emit(next() < 0.6 ? this.pictures.nut : this.pictures.chip, {
+      const size = 0.018 + next() * 0.022;
+      this.emit(this.pictures.splinter, {
         x,
         y,
-        vx: (next() - 0.5) * 2.4,
-        vy: 1 + next() * 1.6,
+        vx: (next() - 0.5) * 2.6,
+        vy: 0.9 + next() * 1.7,
         gravity: 7,
-        spin: (next() - 0.5) * 16,
-        from: 0.045,
-        to: 0.045,
+        spin: (next() - 0.5) * 22,
+        angle: next() * 6,
+        from: size,
+        to: size,
         life: 46,
         bounces: true,
-        tint: next() < 0.5 ? "#ffffff" : "#ffd98a",
       });
     }
-  }
-
-  /** The picture of a comic word, drawn the first time it is needed. */
-  word(text: string) {
-    let picture = this.words.get(text);
-    if (!picture) this.words.set(text, (picture = paintWord(text)));
-    return picture;
   }
 }

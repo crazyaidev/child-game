@@ -24,113 +24,118 @@ type Hiss = (
 ) => void;
 
 const SOUNDS = {
+  /** A sleeve cuts through the air. */
   whoosh(tone, hiss) {
-    hiss(500, 1900, 0.15, 0.22, 0.9);
+    hiss(700, 2600, 0.09, 0.2, 0.9);
+    hiss(2400, 900, 0.08, 0.08, 1, 0.06);
   },
   big(tone, hiss) {
-    hiss(320, 1500, 0.26, 0.3, 0.8);
+    hiss(320, 1700, 0.17, 0.3, 0.8);
+    hiss(1500, 500, 0.12, 0.12, 0.9, 0.12);
   },
   hit(tone, hiss) {
-    tone(210, 70, 0.12, "sine", 0.55);
-    hiss(2600, 700, 0.07, 0.32, 0.8);
-    tone(620, 300, 0.05, "triangle", 0.16);
+    tone(190, 62, 0.11, "sine", 0.6);
+    hiss(2300, 800, 0.05, 0.5, 0.7);
+    hiss(900, 400, 0.08, 0.26, 0.8, 0.012);
   },
   heavy(tone, hiss) {
-    tone(170, 42, 0.3, "sine", 0.8);
-    hiss(1800, 260, 0.18, 0.5, 0.7);
-    tone(900, 240, 0.14, "square", 0.07);
+    tone(150, 36, 0.28, "sine", 0.95);
+    hiss(3000, 700, 0.06, 0.6, 0.6);
+    hiss(1100, 220, 0.2, 0.5, 0.7, 0.01, "lowpass");
   },
+  /** Forearm against forearm. */
   block(tone, hiss) {
-    tone(980, 900, 0.1, "square", 0.1);
-    tone(1470, 1400, 0.16, "triangle", 0.24);
-    hiss(4200, 2600, 0.05, 0.16, 2);
+    tone(320, 170, 0.07, "triangle", 0.42);
+    tone(110, 60, 0.09, "sine", 0.4);
+    hiss(1700, 900, 0.045, 0.34, 1.2);
   },
-  clank(tone) {
-    tone(520, 470, 0.22, "square", 0.07);
-    tone(1310, 1240, 0.28, "triangle", 0.2);
-    tone(2090, 2000, 0.18, "sine", 0.1);
+  /** A blow that a wooden man doesn't feel. */
+  clank(tone, hiss) {
+    tone(410, 330, 0.11, "triangle", 0.4);
+    tone(930, 820, 0.06, "sine", 0.18);
+    hiss(1500, 900, 0.03, 0.2, 2);
   },
-  jump(tone) {
-    tone(260, 620, 0.16, "triangle", 0.26);
+  jump(tone, hiss) {
+    hiss(500, 1500, 0.13, 0.2, 0.7);
+    tone(120, 70, 0.06, "sine", 0.24);
   },
   land(tone, hiss) {
     tone(130, 60, 0.09, "sine", 0.35);
     hiss(700, 300, 0.06, 0.12);
   },
+  /** Two taps on a woodblock: something is coming. */
   warn(tone) {
-    tone(1240, 1240, 0.07, "square", 0.09);
-    tone(1660, 1660, 0.09, "square", 0.1, 0.09);
+    tone(1180, 1060, 0.05, "triangle", 0.26);
+    tone(1480, 1330, 0.06, "triangle", 0.28, 0.1);
   },
-  coil(tone) {
-    tone(180, 760, 0.2, "triangle", 0.22);
-    tone(240, 980, 0.16, "sawtooth", 0.05);
+  /** Wood creaks as he draws back. */
+  coil(tone, hiss) {
+    tone(150, 260, 0.2, "sawtooth", 0.05);
+    hiss(420, 900, 0.2, 0.16, 5);
   },
   slam(tone, hiss) {
     tone(110, 30, 0.5, "sine", 0.95);
     hiss(900, 90, 0.42, 0.6, 0.6, 0, "lowpass");
   },
-  ouch(tone) {
-    tone(480, 250, 0.2, "triangle", 0.26);
-    tone(150, 70, 0.14, "sine", 0.45);
-  },
-  /** Two short chuckles, for when a friend gets you. */
-  giggle(tone) {
-    [620, 760, 560, 700].forEach((f, i) => tone(f, f * 1.22, 0.07, "triangle", 0.13, i * 0.075));
+  ouch(tone, hiss) {
+    tone(170, 110, 0.16, "sawtooth", 0.05);
+    hiss(760, 420, 0.13, 0.2, 3);
+    tone(130, 64, 0.12, "sine", 0.4);
   },
   join(tone) {
-    [523, 784].forEach((f, i) => tone(f, f, 0.16, "triangle", 0.2, i * 0.1));
+    [440, 660].forEach((f, i) => tone(f * 1.01, f, 0.34, "triangle", 0.22, i * 0.12));
   },
+  /** A breath in, and a gong. */
   super(tone, hiss) {
-    tone(220, 1320, 0.5, "sawtooth", 0.1);
-    tone(330, 1760, 0.5, "triangle", 0.18);
-    hiss(400, 4200, 0.55, 0.24, 0.9);
+    hiss(260, 3200, 0.42, 0.34, 0.8);
+    tone(98, 94, 1.5, "sine", 0.55, 0.05);
+    tone(233, 228, 1.1, "sine", 0.22, 0.05);
+    tone(377, 371, 0.8, "triangle", 0.1, 0.05);
+    hiss(2600, 1100, 0.7, 0.12, 0.7, 0.06);
   },
   full(tone) {
-    [660, 880, 1320].forEach((f, i) => tone(f, f, 0.14, "triangle", 0.16, i * 0.07));
+    [440, 587, 880].forEach((f, i) => tone(f * 1.01, f, 0.3, "triangle", 0.17, i * 0.07));
   },
-  bell(tone) {
-    [523, 1046, 1571, 2093].forEach((f, i) =>
-      tone(f, f * 0.998, 1.1 - 0.18 * i, "sine", 0.24 / (i + 1)),
+  /** The gong that opens a round. */
+  bell(tone, hiss) {
+    [131, 277, 411, 563, 742].forEach((f, i) =>
+      tone(f * 1.012, f, 1.7 - 0.24 * i, i < 2 ? "sine" : "triangle", 0.34 / (i + 1)),
     );
+    hiss(3000, 900, 0.5, 0.14, 0.6);
+    tone(90, 50, 0.16, "sine", 0.6);
   },
-  down(tone) {
-    for (let i = 0; i < 9; i++) {
-      tone(560 - 52 * i, 540 - 52 * i, 0.09, "square", 0.05, i * 0.085 * (1 + i * 0.09));
+  /** A wooden man falls over. */
+  down(tone, hiss) {
+    for (let i = 0; i < 5; i++) {
+      tone(300 - 34 * i, 190 - 22 * i, 0.09, "triangle", 0.34, i * 0.12);
+      hiss(1500 - 180 * i, 600, 0.05, 0.24, 1.4, i * 0.12);
     }
-    tone(90, 45, 0.4, "sine", 0.5, 0.95);
+    tone(82, 34, 0.5, "sine", 0.9, 0.62);
+    hiss(700, 120, 0.4, 0.5, 0.6, 0.62, "lowpass");
   },
+  /** A run up the strings, and a gong at the end. */
   win(tone) {
-    [523, 659, 784, 1046, 784, 1046, 1319].forEach((f, i) =>
-      tone(f, f, 0.2, "triangle", 0.2, i * 0.11),
-    );
+    [220, 262, 294, 330, 392, 440, 523, 659].forEach((f, i) => {
+      tone(f * 1.012, f, 0.55, "triangle", 0.2, i * 0.075);
+      tone(f * 2, f * 2, 0.16, "sine", 0.06, i * 0.075);
+    });
+    [131, 277, 411].forEach((f, i) => tone(f, f * 0.99, 1.4, "sine", 0.26 / (i + 1), 0.66));
   },
   lose(tone) {
-    [392, 349, 311, 262].forEach((f, i) => tone(f, f * 0.97, 0.3, "triangle", 0.18, i * 0.2));
+    [330, 294, 262, 220].forEach((f, i) => tone(f * 1.015, f, 0.6, "triangle", 0.2, i * 0.26));
+    tone(110, 104, 1.2, "sine", 0.3, 0.8);
   },
   click(tone) {
-    tone(700, 900, 0.06, "triangle", 0.24);
+    tone(760, 640, 0.05, "triangle", 0.26);
   },
-  fluff(tone, hiss) {
-    hiss(620, 170, 0.16, 0.55, 0.6, 0, "lowpass");
-    tone(150, 70, 0.11, "sine", 0.45);
+  /** Cloth and padding: more of a thud than a crack. */
+  pad(tone, hiss) {
+    hiss(900, 260, 0.08, 0.6, 0.7, 0, "lowpass");
+    tone(170, 72, 0.1, "sine", 0.5);
   },
-  flump(tone, hiss) {
-    hiss(700, 110, 0.3, 0.8, 0.6, 0, "lowpass");
-    tone(130, 45, 0.26, "sine", 0.75);
-  },
-  bop(tone, hiss) {
-    tone(330, 170, 0.1, "triangle", 0.34);
-    tone(170, 90, 0.09, "sine", 0.35);
-    hiss(1500, 600, 0.05, 0.22);
-  },
-  squeak(tone) {
-    tone(820, 1750, 0.08, "square", 0.1);
-    tone(1750, 900, 0.13, "square", 0.1, 0.08);
-    tone(160, 48, 0.24, "sine", 0.7);
-  },
-  clack(tone) {
-    tone(1650, 1500, 0.05, "triangle", 0.3);
-    tone(240, 110, 0.09, "sine", 0.4);
+  padHeavy(tone, hiss) {
+    hiss(700, 120, 0.2, 0.8, 0.6, 0, "lowpass");
+    tone(120, 42, 0.24, "sine", 0.8);
   },
   zip(tone, hiss) {
     tone(520, 1500, 0.2, "triangle", 0.12);
@@ -185,53 +190,46 @@ const SOUNDS = {
     hiss(2400, 900, 0.22, 0.42, 0.6);
     tone(260, 120, 0.12, "sine", 0.22);
   },
-  splash(tone, hiss) {
-    hiss(2600, 420, 0.38, 0.6, 0.6);
-    tone(330, 90, 0.17, "sine", 0.4);
-    hiss(5200, 2200, 0.22, 0.18, 1, 0.08);
-  },
-  blow(tone, hiss) {
-    hiss(800, 1500, 0.3, 0.16, 0.8);
-    tone(420, 760, 0.28, "sine", 0.09);
-  },
-  pop(tone, hiss) {
-    tone(620, 1900, 0.05, "sine", 0.42);
-    hiss(5200, 2600, 0.05, 0.34, 0.8);
-  },
-  trap(tone) {
-    tone(300, 900, 0.24, "sine", 0.22);
-    tone(450, 1350, 0.24, "sine", 0.14, 0.05);
-  },
   crack(tone, hiss) {
     tone(1300, 190, 0.26, "square", 0.08);
     hiss(3200, 520, 0.22, 0.5, 0.8);
     tone(190, 50, 0.25, "sine", 0.6);
   },
   swap(tone) {
-    tone(480, 760, 0.07, "triangle", 0.2);
-    tone(760, 980, 0.06, "triangle", 0.14, 0.05);
+    tone(520, 440, 0.05, "triangle", 0.2);
+    tone(700, 600, 0.05, "triangle", 0.16, 0.06);
   },
   empty(tone) {
     tone(210, 150, 0.1, "square", 0.13);
   },
   fill(tone) {
-    tone(700, 1050, 0.08, "sine", 0.22);
+    tone(587, 580, 0.16, "triangle", 0.18);
   },
   tick(tone) {
     tone(1500, 1500, 0.03, "square", 0.12);
   },
+  /** Bronze coins on a string. */
   coin(tone) {
-    tone(988, 988, 0.06, "square", 0.1);
-    tone(1319, 1319, 0.22, "square", 0.1, 0.06);
+    [2100, 2480, 2240].forEach((f, i) => tone(f, f * 0.99, 0.16, "triangle", 0.11, i * 0.05));
   },
   buy(tone) {
-    [784, 988, 1319, 1568].forEach((f, i) => tone(f, f, 0.16, "triangle", 0.18, i * 0.06));
-    tone(988, 988, 0.05, "square", 0.05, 0.24);
-    tone(1319, 1319, 0.3, "square", 0.05, 0.29);
+    [330, 440, 523, 659].forEach((f, i) => tone(f * 1.012, f, 0.4, "triangle", 0.18, i * 0.06));
+    [2100, 2480].forEach((f, i) => tone(f, f * 0.99, 0.2, "triangle", 0.09, 0.26 + i * 0.05));
   },
   deny(tone) {
-    tone(230, 190, 0.13, "square", 0.07);
-    tone(180, 150, 0.16, "square", 0.07, 0.12);
+    tone(210, 170, 0.08, "triangle", 0.3);
+    tone(180, 150, 0.1, "triangle", 0.3, 0.12);
+  },
+  /** Wide sleeves beat, and the air strikes. */
+  gust(tone, hiss) {
+    hiss(260, 1200, 0.3, 0.6, 0.6);
+    hiss(1400, 500, 0.34, 0.3, 0.8, 0.12);
+    tone(90, 60, 0.2, "sine", 0.4);
+  },
+  /** A stamp comes down on paper. */
+  seal(tone, hiss) {
+    tone(140, 48, 0.16, "sine", 0.9);
+    hiss(900, 260, 0.1, 0.5, 0.7, 0, "lowpass");
   },
 } satisfies Record<string, (tone: Tone, hiss: Hiss) => void>;
 
@@ -239,14 +237,37 @@ export type SoundId = keyof typeof SOUNDS;
 
 const VOLUME = 0.8;
 
-/** Toy piano, bass and drums, 118 beats a minute. Notes are semitones above middle C; -1 is a rest. */
-const LEAD = [
-  0, -1, 4, 7, -1, 9, 7, -1, 4, -1, 7, -1, 12, -1, 9, 7, 9, -1, 4, -1, 0, -1, 4, 9, -1, 7, -1, 4,
-  -1, 2, 4, -1, 5, -1, 9, 12, -1, 9, 5, -1, 9, -1, 12, -1, 14, -1, 12, 9, 7, -1, 11, 14, -1, 11, 7,
-  -1, 2, -1, 7, -1, 11, -1, 14, -1,
-];
-const BASS = [0, 9, 5, 7];
-const SIXTEENTH = 60 / 118 / 4;
+/**
+ * The tune: strings, a flute, and in a fight the drums. Notes are semitones above A, on a scale of five notes; -1 is
+ * a rest. Every row is a bar of sixteen.
+ */
+const STRINGS = [
+  [0, -1, 7, -1, 12, -1, 7, -1, 10, -1, 7, -1, 12, -1, 15, -1],
+  [0, -1, 7, -1, 12, -1, 7, -1, 10, -1, 12, -1, 7, -1, 5, -1],
+  [-5, -1, 3, -1, 7, -1, 3, -1, 10, -1, 7, -1, 3, -1, 7, -1],
+  [-2, -1, 5, -1, 10, -1, 5, -1, 12, -1, 10, -1, 7, -1, 5, -1],
+].flat();
+/** The flute: from which sixteenth, which note, for how many of them. Its song lasts eight bars. */
+const FLUTE = new Map<number, readonly [note: number, length: number]>([
+  [8, [19, 6]],
+  [14, [17, 2]],
+  [16, [15, 10]],
+  [28, [12, 4]],
+  [32, [10, 6]],
+  [40, [12, 6]],
+  [48, [15, 12]],
+  [72, [24, 6]],
+  [78, [22, 2]],
+  [80, [19, 8]],
+  [90, [17, 4]],
+  [96, [15, 6]],
+  [104, [17, 4]],
+  [108, [15, 4]],
+  [112, [12, 14]],
+]);
+const SONG = 128;
+const DRUMS = { low: [0, 6, 10], high: [4, 12, 15], wood: [2, 5, 8, 13] };
+const SIXTEENTH = 60 / 92 / 4;
 
 /** What exists once the browser lets the page make sound. */
 interface Desk {
@@ -286,14 +307,18 @@ export class Sound {
     );
   }
 
-  /** Called every frame; writes the tune a little ahead of time. */
-  playMusic() {
+  /**
+   * Called every frame; writes the tune a little ahead of time.
+   *
+   * @param fighting with drums
+   */
+  playMusic(fighting: boolean) {
     const { desk } = this;
     if (!desk || !this.on || desk.context.state !== "running") return;
     const now = desk.context.currentTime;
     if (this.nextNoteAt < now - 0.5) this.nextNoteAt = now + 0.05;
     while (this.nextNoteAt < now + 0.16) {
-      playBeat(desk, this.beat % LEAD.length, this.nextNoteAt - now);
+      playBeat(desk, this.beat % SONG, this.nextNoteAt - now, fighting);
       this.nextNoteAt += SIXTEENTH;
       this.beat++;
     }
@@ -374,21 +399,55 @@ function playHiss(
   source.stop(start + seconds + 0.03);
 }
 
-function playBeat(desk: Desk, step: number, delay: number) {
+/** A bamboo flute: it swells, and after a moment it trembles. */
+function playFlute({ context, band }: Desk, hertz: number, seconds: number, delay: number) {
+  const start = context.currentTime + delay;
+  const pipe = context.createOscillator();
+  pipe.type = "sine";
+  pipe.frequency.setValueAtTime(hertz * 0.975, start);
+  pipe.frequency.exponentialRampToValueAtTime(hertz, start + 0.07);
+  const tremble = context.createOscillator();
+  tremble.frequency.value = 5.1;
+  const depth = context.createGain();
+  depth.gain.setValueAtTime(0, start);
+  depth.gain.linearRampToValueAtTime(0, start + 0.24);
+  depth.gain.linearRampToValueAtTime(hertz * 0.009, start + 0.7);
+  tremble.connect(depth).connect(pipe.frequency);
+  const breath = context.createGain();
+  breath.gain.setValueAtTime(0, start);
+  breath.gain.linearRampToValueAtTime(0.42, start + 0.09);
+  breath.gain.linearRampToValueAtTime(0.32, start + seconds * 0.75);
+  breath.gain.linearRampToValueAtTime(0, start + seconds);
+  pipe.connect(breath).connect(band);
+  for (const voice of [pipe, tremble]) {
+    voice.start(start);
+    voice.stop(start + seconds + 0.02);
+  }
+}
+
+function playBeat(desk: Desk, step: number, delay: number, fighting: boolean) {
   const inBar = step % 16;
-  const lead = LEAD[step];
-  const bass = BASS[step >> 4];
-  const hertz = (semitones: number) => 261.63 * 2 ** (semitones / 12);
+  const string = STRINGS[step % STRINGS.length];
+  const hertz = (semitones: number) => 220 * 2 ** (semitones / 12);
   const tone: Tone = (...note) => playTone(desk, desk.band, ...note);
   const hiss: Hiss = (...note) => playHiss(desk, desk.band, ...note);
-  if (lead >= 0) {
-    tone(hertz(lead + 12), hertz(lead + 12), 0.26, "sine", 0.34, delay);
-    tone(hertz(lead + 24), hertz(lead + 24), 0.1, "triangle", 0.12, delay);
+  if (string !== -1) {
+    const f = hertz(string);
+    const loud = inBar % 8 ? 0.34 : 0.5;
+    tone(f * 1.008, f, 0.7, "triangle", loud, delay);
+    tone(f * 2.01, f * 2, 0.2, "sine", loud * 0.4, delay);
+    hiss(3600, 2400, 0.012, 0.1, 1, delay);
   }
-  if ([0, 3, 6, 10, 12].includes(inBar)) {
-    tone(hertz(bass - 24), hertz(bass - 24), 0.18, "triangle", 0.62, delay);
+  const song = FLUTE.get(step);
+  if (song) playFlute(desk, hertz(song[0]), song[1] * SIXTEENTH * 1.05, delay);
+  if (!fighting) return;
+  if (DRUMS.low.includes(inBar)) {
+    tone(96, 46, 0.3, "sine", inBar ? 0.75 : 1.05, delay);
+    hiss(420, 160, 0.07, 0.3, 0.7, delay, "lowpass");
   }
-  if (inBar % 8 === 0 || inBar === 14) tone(130, 44, 0.13, "sine", 0.85, delay);
-  if (inBar % 8 === 4) hiss(1800, 1200, 0.1, 0.42, 0.8, delay);
-  if (inBar % 2 === 0) hiss(8200, 7600, 0.03, inBar % 4 === 2 ? 0.2 : 0.1, 1.5, delay);
+  if (DRUMS.high.includes(inBar)) {
+    tone(210, 130, 0.12, "sine", 0.5, delay);
+    hiss(1300, 700, 0.05, 0.22, 0.8, delay);
+  }
+  if (DRUMS.wood.includes(inBar)) tone(940, 860, 0.04, "triangle", 0.2, delay);
 }

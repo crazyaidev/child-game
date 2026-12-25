@@ -1,84 +1,105 @@
 .touch {
-  --size: clamp(54px, 15vmin, 72px);
   position: absolute;
-  z-index: 2;
-  inset: auto 0 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  padding: 0 calc(14px + var(--safe-right)) calc(18px + var(--safe-bottom))
-    calc(14px + var(--safe-left));
+  z-index: 7;
+  inset: 0;
   pointer-events: none;
 }
-.move,
-.fight {
-  display: grid;
-  gap: 7px;
-}
-.move {
-  grid-template-columns: repeat(3, var(--size));
-}
-.fight {
-  grid-template-columns: repeat(2, calc(var(--size) * 1.18));
-}
-.up {
-  grid-column: 2;
-}
-.left {
-  grid-column: 1;
-}
-.button {
-  --face: rgb(20 24 82/0.86);
-  --side: var(--ink-deep);
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  height: var(--size);
-  border-radius: 12px;
-  background: var(--face);
-  box-shadow: 0 4px 0 var(--side);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.15;
+.fight,
+.stick {
   pointer-events: auto;
   touch-action: none;
 }
-.punch,
-.lit {
-  --face: var(--yellow);
-  --side: var(--yellow-deep);
-  color: var(--ink);
+.fight {
+  position: absolute;
+  right: calc(14px + var(--safe-right));
+  bottom: calc(16px + var(--safe-bottom));
+  display: grid;
+  grid-template-columns: repeat(3, clamp(54px, 15.6vmin, 72px));
+  gap: clamp(7px, 2vmin, 12px);
 }
-.lit {
-  animation: ready 0.5s infinite alternate;
+.button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(24 32 34 / 0.62);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.6);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 640;
+  line-height: 1.1;
+  touch-action: none;
+}
+.special {
+  background: rgb(47 112 95 / 0.86);
 }
 .on {
-  --face: var(--blue);
-  --side: var(--blue-deep);
-  color: var(--paper);
-  translate: 0 4px;
+  background: var(--mist);
+  color: var(--ink);
+  scale: 0.95;
+}
+/* Only there when it is ready, above everything else. */
+.super {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  aspect-ratio: auto;
+  height: 46px;
+  border-radius: 0;
+  background: var(--gold);
   box-shadow: none;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 760;
+  animation: ready 0.8s infinite alternate;
 }
 @keyframes ready {
   to {
-    background: #fff1b8;
+    background: var(--gold-light);
   }
 }
-/* his gear, above the buttons that use it */
-.touch > :last-child {
-  left: auto;
-  right: calc(14px + var(--safe-right));
-  bottom: calc(var(--size) * 2 + 40px + var(--safe-bottom));
-  pointer-events: auto;
+
+.stick {
+  position: absolute;
+  bottom: calc(18px + var(--safe-bottom));
+  left: calc(16px + var(--safe-left));
+  width: clamp(122px, 35vmin, 164px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(24 32 34 / 0.42);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.6);
+  color: #fff;
 }
-@media (max-height: 480px) {
-  .touch {
-    --size: clamp(46px, 14.5dvh, 58px);
-  }
-  .touch > :last-child {
-    right: auto;
-    left: 50%;
-    bottom: calc(18px + var(--safe-bottom));
-    translate: -50% 0;
-  }
+.stick i {
+  position: absolute;
+  width: 15%;
+  height: 15%;
+  opacity: 0.85;
+}
+.stick .up {
+  top: 5%;
+  left: 42.5%;
+}
+.stick .down {
+  bottom: 5%;
+  left: 42.5%;
+}
+.stick .left {
+  top: 42.5%;
+  left: 5%;
+}
+.stick .right {
+  top: 42.5%;
+  right: 5%;
+}
+.stick b {
+  position: absolute;
+  inset: 27%;
+  border-radius: 50%;
+  background: rgb(233 236 231 / 0.92);
+  box-shadow: 0 3px 8px rgb(10 14 15 / 0.35);
 }

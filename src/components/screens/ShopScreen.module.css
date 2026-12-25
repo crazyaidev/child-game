@@ -1,146 +1,105 @@
 .tabs {
+  flex: none;
   display: flex;
-  gap: 4px;
-  padding: clamp(10px, 2dvh, 18px) var(--gutter) 0;
-  box-shadow: inset 0 -3px 0 var(--ink-line);
+  gap: 22px;
+  border-bottom: 1.5px solid var(--ink);
 }
 .tab {
-  padding: 10px 18px 13px;
-  border-radius: 8px 8px 0 0;
-  color: var(--mist);
+  padding: 8px 0 7px;
+  color: var(--ink-soft);
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 640;
 }
-.tab.open {
-  background: var(--ink-line);
-  color: var(--paper);
+.tab:hover {
+  color: var(--ink);
 }
-@media (hover: hover) {
-  .tab:not(.open):hover {
-    color: var(--paper);
-  }
+.open {
+  box-shadow: inset 0 -5px 0 var(--gold);
+  color: var(--ink);
 }
-
 .shelf {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 14px 12px;
+  gap: 10px;
+  padding-top: 4px;
 }
-.outfits {
-  grid-template-columns: repeat(4, 1fr);
-}
-/* a pack that hangs on a shop wall: picture on a light card, name below, price on a sticker */
-.card {
-  position: relative;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  padding-bottom: 10px;
-  border-radius: 10px;
-  background: var(--ink-raised);
-  box-shadow: 0 4px 0 var(--ink-deep);
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   text-align: center;
-}
-.window {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  border-radius: 10px 10px 0 0;
-  background: var(--cloud);
-}
-.picture {
-  height: clamp(76px, 13.4dvh, 124px);
-}
-.card b {
-  align-self: center;
-  min-height: 2.4em;
-  display: grid;
-  place-content: center;
-  padding: 6px 6px 0;
-  font-size: 15px;
-  font-weight: 700;
   line-height: 1.2;
 }
-.tag {
-  position: absolute;
-  right: -5px;
-  bottom: 6px;
+.item b {
+  font-size: 14px;
+  font-weight: 640;
+}
+.window {
+  display: block;
+  background: #a9b2ad;
+  overflow: hidden;
+  transition: background-color 0.12s;
+}
+.item:hover .window {
+  background: #98a39d;
+}
+.picked .window {
+  box-shadow: 0 0 0 4px var(--gold);
+}
+.item:focus-visible {
+  outline-offset: 5px;
+}
+.price {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  padding: 3px 9px;
-  border-radius: 5px;
-  background: var(--ink);
+  margin-top: auto;
   font-size: 14px;
   font-weight: 700;
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums;
 }
 .dear {
-  color: var(--mist);
+  color: var(--ink-soft);
+  font-weight: 550;
 }
 .used {
-  padding: 5px 8px;
-  background: var(--green);
-  color: var(--ink);
+  color: #1f6a57;
 }
-.picked {
-  outline: 3px solid var(--yellow);
-  background: var(--ink-line);
-}
-.card:focus-visible {
-  outline: 3px solid var(--paper);
-  outline-offset: 2px;
-}
-@media (hover: hover) {
-  .card:hover {
-    background: var(--ink-line);
-  }
-}
-
 .details h3 {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: 18px;
+  font-weight: 740;
 }
-.details p {
-  max-width: 52ch;
-  margin-top: 2px;
-  color: var(--mist);
+.details p,
+.note {
+  margin-top: 3px;
+  color: var(--ink-soft);
 }
 .details dl {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 22px;
-  margin-top: 12px;
+  gap: 6px 22px;
+  margin-top: 10px;
+  font-size: 14.5px;
 }
 .details dl > div {
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-size: 15px;
+  gap: 8px;
 }
 .details dd {
   display: flex;
   gap: 3px;
 }
-.details dd i {
-  width: 14px;
-  height: 10px;
-  border-radius: 2px;
-  background: var(--ink-line);
+.details i {
+  width: 11px;
+  height: 11px;
+  background: var(--mist-deep);
 }
-.details dd .lit {
-  background: var(--yellow);
+.details .full {
+  background: var(--jade);
 }
-
-@media (max-width: 520px) {
+@media (max-aspect-ratio: 1/1) {
   .shelf {
-    gap: 12px 9px;
-  }
-  .outfits {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .card b {
-    font-size: 14px;
+    grid-template-columns: repeat(4, 1fr);
   }
 }

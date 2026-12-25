@@ -1,10 +1,10 @@
+import type { CSSProperties } from "react";
 import { useUi } from "../game-context";
 import s from "./LoadingScreen.module.css";
-import { Logo } from "./TitleScreen";
 
-const LETTERS = 5;
+const NAME = [..."八大宗師"];
 
-/** The first thing on the page. It is there before the game, and before React. The logo is the loading bar. */
+/** The first thing on the page. It is there before the game, and before React. A brush writes the name meanwhile. */
 export function LoadingScreen() {
   const failure = useUi((state) => state.failure);
   const progress = useUi((state) => state.progress);
@@ -16,10 +16,17 @@ export function LoadingScreen() {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={progress}
+        className={s.name}
+        style={{ "--written": failure ? 0 : progress / 100 } as CSSProperties}
       >
-        <Logo filled={failure ? 0 : Math.ceil((progress / 100) * LETTERS)} />
+        <span lang="zh-Hant" aria-hidden>
+          {NAME.map((sign) => (
+            <b key={sign}>{sign}</b>
+          ))}
+        </span>
+        <h1>Eight Masters</h1>
       </div>
-      {!failure && <p>Setting up the playroom{progress > 0 && `, ${progress}%`}</p>}
+      {!failure && <p>Loading{progress > 0 && `, ${progress}%`}</p>}
       {failure === "no-webgl" && (
         <p role="alert">
           This browser can’t draw 3D. Try another one, or turn on hardware acceleration.

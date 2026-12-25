@@ -1,12 +1,23 @@
-import { FIGHTER_IDS, FIGHTERS } from "./data/fighters";
+import { FIGHTER_IDS, FIGHTERS, MASTER_IDS } from "./data/fighters";
 import { GEAR } from "./data/gear";
 import { isLevel } from "./data/levels";
 import { OUTFITS } from "./data/outfits";
 import { clamp } from "./math";
-import type { FighterId, GearId, ItemId, LevelIndex, OutfitId } from "./types";
+import type { FighterId, GearId, ItemId, LevelIndex, MasterId, OutfitId } from "./types";
 
-const KEY = "bear-hoodie-brawl";
-const BEST_TIME_KEY = "bear-hoodie-brawl:best-time";
+const KEY = "eight-masters";
+/** What the game was called at first. Credits and purchases from then still count. */
+const OLD_KEY = "bear-hoodie-brawl";
+const BEST_TIME_KEY = `${KEY}:best-time`;
+/** Practice gear that has taken the place of a toy. Whoever had bought the toy now owns this. */
+const INSTEAD_OF: Partial<Record<ItemId, string>> = {
+  stick: "pillow",
+  staff: "noodle",
+  shield: "hammer",
+  ropeball: "yoyo",
+  bags: "balloon",
+  fan: "bubble",
+};
 /** Credits everybody starts with. */
 const GIFT = 60;
 /** How much gear fits in his bag. */
@@ -26,6 +37,8 @@ export interface Save {
   >;
   readonly fighter: FighterId;
   readonly level: LevelIndex;
+  /** The masters he has beaten, and the hardest level he did it on. */
+  readonly seals: Readonly<Partial<Record<MasterId, LevelIndex>>>;
   /** What a friend sees when you play online. It can be empty. */
   readonly name: string;
 }
@@ -33,12 +46,12 @@ export interface Save {
 export const NEW_SAVE: Save = {
   earned: 0,
   paid: {},
-  kit: {
-    kid: { carries: [], wears: FIGHTERS.kid.ownClothes },
-    grownup: { carries: [], wears: FIGHTERS.grownup.ownClothes },
-  },
-  fighter: "kid",
+  kit: Object.fromEntries(
+    FIGHTER_IDS.map((id) => [id, { carries: [], wears: FIGHTERS[id].ownClothes }]),
+  ) as unknown as Save["kit"],
+  fighter: "fong",
   level: 1,
+  seals: {},
   name: "",
 };
 
@@ -46,6 +59,10 @@ export const creditsOf = (save: Save) =>
   Math.max(0, GIFT + save.earned - Object.values(save.paid).reduce((sum, paid) => sum + paid, 0));
 
 export const owns = (save: Save, id: ItemId) => !ITEMS[id].price || id in save.paid;
+
+/** Stamps a master's seal, unless he has already been beaten on a harder level. */
+export const withSeal = (save: Save, id: MasterId, level: LevelIndex): Save =>
+  (save.seals[id] ?? -1) >= level ? save : { ...save, seals: { ...save.seals, [id]: level } };
 
 /** Changes what one fighter carries or wears. */
 export const withKit = (save: Save, id: FighterId, kit: Partial<Save["kit"][FighterId]>): Save => ({
@@ -67,7 +84,8 @@ export function readSave(value: unknown): Save {
   const paid: Partial<Record<ItemId, number>> = {};
   for (const id of ITEM_IDS) {
     const { price } = ITEMS[id];
-    if (price && Object.hasOwn(paidBefore, id)) paid[id] = amount(paidBefore[id], price);
+    const bought = [id, INSTEAD_OF[id] ?? id].find((name) => Object.hasOwn(paidBefore, name));
+    if (price && bought) paid[id] = amount(paidBefore[bought], price);
   }
 
   const kits = isRecord(value.kit) ? value.kit : {};
@@ -86,12 +104,20 @@ export function readSave(value: unknown): Save {
     kit[fighter] = { carries, wears: wears ?? NEW_SAVE.kit[fighter].wears };
   }
 
+  const stamped = isRecord(value.seals) ? value.seals : {};
+  const seals: Partial<Record<MasterId, LevelIndex>> = {};
+  for (const id of MASTER_IDS) {
+    const level = stamped[id];
+    if (isLevel(level)) seals[id] = level;
+  }
+
   return {
     earned: amount(value.earned, 1e7),
     paid,
     kit,
     fighter: FIGHTER_IDS.find((id) => id === value.fighter) ?? NEW_SAVE.fighter,
     level: isLevel(value.level) ? value.level : NEW_SAVE.level,
+    seals,
     name: typeof value.name === "string" ? value.name.slice(0, 40) : "",
   };
 }
@@ -100,7 +126,8 @@ export function readSave(value: unknown): Save {
 
 export function loadSave(): Save {
   try {
-    return readSave(JSON.parse(localStorage.getItem(KEY) ?? "null"));
+    const kept = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
+    return readSave(JSON.parse(kept ?? "null"));
   } catch {
     return NEW_SAVE;
   }
@@ -112,7 +139,7 @@ export function storeSave(save: Save) {
   } catch {}
 }
 
-/** The fastest win over all three robots, in seconds. Stores `time` if it is the new best. */
+/** The fastest win over all three wooden men, in seconds. Stores `time` if it is the new best. */
 export function bestTime(time: number) {
   try {
     const best = Number(localStorage.getItem(BEST_TIME_KEY)) || Infinity;

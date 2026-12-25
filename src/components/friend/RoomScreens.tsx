@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { CODE_LENGTH } from "@/game/online/rooms";
-import { LetterTiles } from "../foam/LetterTiles";
 import { useGame, useUi } from "../game-context";
 import { Screen } from "../screens/Screen";
 import { useCoarsePointer } from "../use-coarse-pointer";
+import { CodeTiles } from "./CodeTiles";
 import { Problem } from "./Problem";
 import s from "./RoomScreens.module.css";
 import { Waiting } from "./Waiting";
@@ -17,17 +16,12 @@ export function RoomScreen() {
   return (
     <Screen
       title={open ? "Your room is open" : "Opening a room"}
-      text="Send your friend the link. Or tell them the code, to enter under “Play with a friend”."
+      text="Send your friend the link. Or tell them the code, to enter under “Play a friend online”."
       purse={false}
       onBack={game.online.stopTrying}
       actions={open ? [{ label, icon, onSelect: invite }] : []}
     >
-      <LetterTiles
-        text={code.padEnd(CODE_LENGTH)}
-        filled={code.length}
-        className={s.code}
-        hidden={!open}
-      />
+      <CodeTiles code={code} hidden={!open} />
       {link && <p className={s.link}>{link}</p>}
       {problem && <Problem problem={problem} friend={null} />}
       <Waiting>{open ? "Waiting for your friend" : "One moment"}</Waiting>
@@ -51,7 +45,7 @@ function useInvitation(code: string) {
   const invite = async () => {
     const url = new URL(`?room=${code}`, window.location.href).href;
     try {
-      if (canShare) await navigator.share({ title: "Bear Hoodie Brawl", url });
+      if (canShare) await navigator.share({ title: "Eight Masters", url });
       else {
         await navigator.clipboard.writeText(url);
         setCopied(true);
@@ -79,7 +73,7 @@ export function JoiningScreen() {
   }, []);
   return (
     <Screen title="Joining the room" purse={false} onBack={game.online.stopTrying}>
-      <LetterTiles text={code} className={s.code} />
+      <CodeTiles code={code} />
       <Waiting>Looking for your friend</Waiting>
       {long && (
         <p className={s.hint}>

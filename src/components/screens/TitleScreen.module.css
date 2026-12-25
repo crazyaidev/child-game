@@ -1,36 +1,109 @@
-.logo {
-  flex: 1;
-  min-height: 0;
-  padding: clamp(18px, 4.6dvh, 44px) var(--gutter) clamp(14px, 3dvh, 28px);
+.banner {
+  --tall: min(92dvh, 760px);
+  position: absolute;
+  z-index: 20;
+  top: 0;
+  left: calc(var(--gutter) * 1.4 + var(--safe-left));
+  width: clamp(330px, calc(var(--tall) * 0.62), 470px);
+  height: var(--tall);
+  filter: drop-shadow(0 16px 26px rgb(12 18 20 / 0.34));
+  animation: drop 0.34s cubic-bezier(0.2, 0.75, 0.3, 1.04);
+}
+@keyframes drop {
+  from {
+    translate: 0 -60px;
+  }
+}
+.pole {
+  position: relative;
+  z-index: 1;
+  height: 13px;
+  margin: 0 -14px;
+}
+.cloth {
+  --cut: 46px;
+  display: grid;
+  grid-template-columns: 34% 1fr;
+  height: calc(100% - 9px);
+  margin-top: -4px;
+  padding: clamp(20px, 5dvh, 40px) 22px 58px 0;
 }
 .name {
-  max-width: 400px;
-  font-size: clamp(28px, 5.4dvh, 44px);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.025em;
+  display: contents;
+  font-size: clamp(30px, 6.6dvh, 50px);
+  font-stretch: 112%;
+  font-weight: 830;
+  letter-spacing: -0.015em;
+  line-height: 0.98;
 }
-.tiles {
-  width: min(100%, 44dvh);
-  margin-top: 0.3em;
+.name > span {
+  grid-row: 1 / span 2;
+  justify-self: center;
+  font-size: clamp(62px, 15.2dvh, 118px);
+  letter-spacing: 0;
+  line-height: 0.98;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
 }
-/* one knob high, so the rows above it meet the knobs of the mat */
+.menu {
+  grid-column: 2;
+  align-self: end;
+  margin-left: -14px;
+}
 .foot {
+  --hole: var(--dye);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: var(--pitch);
-  padding: 0 var(--gutter);
+  margin: 10px 0 0 14px;
+}
+.foot button:hover {
+  background: rgb(255 255 255 / 0.14);
 }
 
 @media (max-aspect-ratio: 1/1) {
-  .logo {
-    padding: 22px var(--gutter) 16px;
+  .banner {
+    top: auto;
+    right: 18px;
+    bottom: calc(6px + var(--safe-bottom));
+    left: 18px;
+    width: auto;
+    height: auto;
+    animation: none;
+  }
+  .cloth {
+    --cut: 26px;
+    grid-template-columns: 74px 1fr;
+    height: auto;
+    padding: 18px 16px 34px 0;
+    row-gap: 10px;
   }
   .name {
-    font-size: 30px;
+    font-size: 34px;
   }
-  .tiles {
-    width: 260px;
+  .name > span {
+    font-size: 62px;
+  }
+  .foot {
+    margin-top: 2px;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .banner {
+    --tall: 97dvh;
+    width: 370px;
+  }
+  .cloth {
+    --cut: 22px;
+    padding: 14px 16px 24px 0;
+    row-gap: 4px;
+  }
+  .name {
+    font-size: 27px;
+  }
+  .name > span {
+    font-size: clamp(58px, 20dvh, 80px);
+  }
+  .foot {
+    margin-top: 0;
   }
 }

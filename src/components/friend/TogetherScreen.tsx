@@ -1,6 +1,6 @@
 import type { Menu } from "@/game/ui-state";
 import { useGame, useUi } from "../game-context";
-import { Bill } from "../screens/ResultScreens";
+import { Bill } from "../screens/Bill";
 import { Screen } from "../screens/Screen";
 import { FriendBar } from "./FriendBar";
 import { Problem } from "./Problem";
@@ -19,8 +19,8 @@ export function TogetherScreen({ won, foe, wins, receipt }: Extract<Menu, { kind
   const here = stage === "together";
   const [title, text] = foe
     ? won
-      ? ["The playroom is yours", "Together you wound down all three robots."]
-      : ["Out of puff", `${foe} was too much, even for two.`]
+      ? ["The way through the hall is free", "Together you have beaten all three wooden men."]
+      : [`${foe} wins`, "He was too much, even for two."]
     : [won ? "You win" : `${Friend(friend)} wins`, score(wins)];
   return (
     <Screen

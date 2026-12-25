@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { throwAway } from "../scene/parts";
 import type { Bones, Wearer } from "../outfits/tailor";
 import { Wardrobe } from "../outfits/wardrobe";
 import type { FighterId } from "../types";
@@ -26,6 +27,8 @@ export interface FighterModel {
   mixer: THREE.AnimationMixer;
   clips: Record<string, Clip>;
   wardrobe: Wardrobe;
+  /** Takes him out of the scene for good. */
+  dispose(): void;
 }
 
 /** Makes a copy of a fighter that can move and dress on its own. Shapes and pictures are shared between copies. */
@@ -52,6 +55,10 @@ export function dressModel(
     if (!materials.has(shared)) materials.set(shared, shared.clone());
     const material = (object.material = materials.get(shared)!);
     const glass = material.name.includes("Lens");
+    // where the thighs touch it is dark, and a wide stance would show that
+    if (material.name === "Trousers" && material instanceof THREE.MeshStandardMaterial) {
+      material.aoMapIntensity = 0.5;
+    }
     object.castShadow = object.receiveShadow = !glass;
     object.frustumCulled = false;
     if (glass) {
@@ -72,5 +79,13 @@ export function dressModel(
     clips[animation.name] = { action, length: animation.duration, weight: 0 };
   }
   const wardrobe = new Wardrobe(scene, id, skins, bones, wearer);
-  return { id, root, figure, bones, faces, mixer, clips, wardrobe };
+  const dispose = () => {
+    mixer.stopAllAction();
+    mixer.uncacheRoot(figure);
+    wardrobe.dispose();
+    for (const { skeleton } of skins) skeleton.dispose();
+    root.removeFromParent();
+    throwAway(root);
+  };
+  return { id, root, figure, bones, faces, mixer, clips, wardrobe, dispose };
 }

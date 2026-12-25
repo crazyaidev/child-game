@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clamp } from "../math";
-import { vec } from "../scene/parts";
+import { throwAway, vec } from "../scene/parts";
 
 const SEGMENTS = 12;
 const rings = () => Array.from({ length: SEGMENTS + 1 }, () => vec());
@@ -60,6 +60,13 @@ export class SoftBody {
   show(visible: boolean) {
     if (!visible) this.fresh = true;
     for (const mesh of this.meshes) mesh.visible = visible;
+  }
+
+  dispose() {
+    for (const mesh of this.meshes) {
+      mesh.removeFromParent();
+      throwAway(mesh);
+    }
   }
 
   /** The fighter turned round, and he turns by mirroring. */

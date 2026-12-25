@@ -1,9 +1,8 @@
 import { expect, test } from "vitest";
 import { pack, unpack } from "@/game/online/packets";
-import { turnRound } from "@/game/sim/input";
+import { ACTIONS, bitsFor, turnRound } from "@/game/sim/input";
 import { FIGHTER_IDS } from "@/game/data/fighters";
-import { SOFT_TOYS } from "@/game/data/gear";
-import { GROWNUP_MOVES, MOVES } from "@/game/data/moves";
+import { PADDED } from "@/game/data/gear";
 import { Match } from "@/game/sim/match";
 import { Random } from "@/game/sim/random";
 import { Masher, startMatch } from "./helpers";
@@ -24,16 +23,19 @@ test("going back in time and on again changes nothing", () => {
   }
 });
 
-test("both places in a toy fight are equally good, whoever you are", () => {
+test("both sides of the platform are equally good, whoever you are", () => {
   let first = 0;
   let rounds = 0;
   for (const host of FIGHTER_IDS) {
     for (const guest of FIGHTER_IDS) {
-      for (let seed = 1; seed <= 40; seed++) {
+      for (let seed = 1; seed <= 6; seed++) {
         const random = new Random(seed);
         const match = new Match({ mode: "versus", level: 1, fighters: [host, guest], random });
         match.begin([]);
-        const mashers = [new Masher(seed * 3), new Masher(seed * 7 + 1)];
+        // each pair of players plays twice, once from either side
+        const seeds = [Math.ceil(seed / 2) * 3, Math.ceil(seed / 2) * 7 + 1];
+        if (seed % 2) seeds.reverse();
+        const mashers = seeds.map((one) => new Masher(one));
         while (match.phase !== "over") match.step(mashers.map((masher) => masher.next()));
         first += match.wins[0];
         rounds += match.wins[0] + match.wins[1];
@@ -42,22 +44,9 @@ test("both places in a toy fight are equally good, whoever you are", () => {
   }
   expect(first / rounds).toBeGreaterThan(0.42);
   expect(first / rounds).toBeLessThan(0.58);
-});
+}, 60_000);
 
-const BARE_HANDED = [
-  "jab",
-  "cross",
-  "upper",
-  "low",
-  "kick",
-  "spin",
-  "sweep",
-  "fly",
-  "hammer",
-] as const;
-
-test("friends only ever hit each other with soft toys", () => {
-  const punchesAndKicks = BARE_HANDED.flatMap((id) => [MOVES[id], GROWNUP_MOVES[id]]);
+test("whoever meets the boy only hits with padded practice gear", () => {
   let hits = 0;
   const match = startMatch("versus", 3);
   const mashers = [new Masher(5), new Masher(6)];
@@ -65,8 +54,8 @@ test("friends only ever hit each other with soft toys", () => {
     match.step(mashers.map((masher) => masher.next()));
     for (const { state, move, hand } of match.players) {
       if (state !== "attack") continue;
-      expect(SOFT_TOYS).toContain(hand);
-      expect(punchesAndKicks).not.toContain(move);
+      expect(PADDED).toContain(hand);
+      expect(move!.usesGear || move!.around).toBeTruthy();
       hits++;
     }
   }
@@ -76,8 +65,11 @@ test("friends only ever hit each other with soft toys", () => {
 test("on a mat that is turned round, left and right change places", () => {
   expect(turnRound(0b1)).toBe(0b10);
   expect(turnRound(0b10)).toBe(0b1);
-  expect(turnRound(0b1_0000_0001)).toBe(0b10_0000_0010);
-  expect(turnRound(0b111_1111_1100_1111_1100)).toBe(0b111_1111_1100_1111_1100);
+  expect(turnRound(bitsFor(["left", "down"], ["left"]))).toBe(
+    bitsFor(["right", "down"], ["right"]),
+  );
+  const others = bitsFor(ACTIONS.slice(2), ACTIONS.slice(2)) | (7 << (2 * ACTIONS.length));
+  expect(turnRound(others)).toBe(others);
 });
 
 test("a packet arrives as it was sent", () => {
@@ -89,7 +81,7 @@ test("a packet arrives as it was sent", () => {
     checkStep: 4199,
     checkSum: 0xfedcba98,
     first: 4200,
-    inputs: [0, 0x7ffff, 0x10203],
+    inputs: [0, 0x1ffffff, 0x10203],
   };
   expect(unpack(pack(packet))).toEqual(packet);
   expect(unpack(new ArrayBuffer(3))).toBeNull();

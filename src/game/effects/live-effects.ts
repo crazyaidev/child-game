@@ -6,7 +6,7 @@ import { IMPACTS, type ImpactId } from "./impacts";
 import type { ParticleOptions } from "./particles";
 import type { PictureId } from "./pictures";
 
-/** Shows and plays what a fight asks for. A guest sees the mat mirrored, so everything sideways turns round. */
+/** Shows and plays what a fight asks for. The second player sees everything mirrored, so what flies sideways turns round. */
 export class LiveEffects implements Effects {
   constructor(private readonly game: Game) {}
 
@@ -22,8 +22,8 @@ export class LiveEffects implements Effects {
     this.game.particles.dust(x * this.game.mirror, count, speed);
   }
 
-  nuts(x: number, y: number, count: number) {
-    this.game.particles.nuts(x * this.game.mirror, y, count);
+  splinters(x: number, y: number, count: number) {
+    this.game.particles.splinters(x * this.game.mirror, y, count);
   }
 
   impact(id: ImpactId, x: number, y: number, count: number, tint?: string) {
@@ -36,11 +36,6 @@ export class LiveEffects implements Effects {
     particles.emit(particles.pictures[picture], this.turned(options));
   }
 
-  word(text: string, options: ParticleOptions) {
-    const { particles } = this.game;
-    particles.emit(particles.word(text), this.turned(options));
-  }
-
   private turned({ x = 0, vx = 0, ...options }: ParticleOptions): ParticleOptions {
     const { mirror } = this.game;
     return { ...options, x: x * mirror, vx: vx * mirror };
@@ -50,8 +45,8 @@ export class LiveEffects implements Effects {
     this.game.shake = Math.max(this.game.shake, amount);
   }
 
-  cheer(joy: number) {
-    this.game.crowd.cheer(joy);
+  stir(force: number) {
+    this.game.scenery.stir(force);
   }
 
   say(text: string, to: number, steps?: number) {
@@ -60,6 +55,10 @@ export class LiveEffects implements Effects {
 
   announce(text: string, tone?: Tone, steps?: number) {
     this.game.announce(text, tone, steps);
+  }
+
+  spotlight(player: number, name: string) {
+    this.game.spotlight(player, name);
   }
 
   moved() {

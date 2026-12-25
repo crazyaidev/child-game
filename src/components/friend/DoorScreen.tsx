@@ -16,7 +16,7 @@ export function DoorScreen() {
   const cannot = problem === "unsupported";
   return (
     <Screen
-      title="Play with a friend"
+      title="Play a friend online"
       text="Each on your own screen, wherever you are. One opens a room, the other joins it."
       purse={false}
       onBack={game.showTitle}

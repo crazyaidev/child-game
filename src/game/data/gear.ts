@@ -1,7 +1,9 @@
 import type { ImpactId } from "../effects/impacts";
 import type { SoundId } from "../sound";
 import type { FighterId, GearId } from "../types";
-import type { MoveId } from "./moves";
+
+/** What it does on a light and on a heavy punch, ducking, and in the air. */
+export type Swings = Readonly<Record<"light" | "heavy" | "low" | "air", string>>;
 
 export interface Gear {
   owner: FighterId;
@@ -10,120 +12,106 @@ export interface Gear {
   about: string;
   /** Power, reach and speed, out of five, as the shop shows them. */
   ratings: readonly [number, number, number];
-  /** The bare-handed moves it takes the place of. */
-  replaces: Partial<Record<MoveId, MoveId>>;
-  /** The same, when he has none left to throw. */
-  empty?: Partial<Record<MoveId, MoveId>>;
-  /** Its second button, for toy fights between two players: what it does instead of kicking. */
-  heavy?: Partial<Record<MoveId, MoveId>>;
+  swings: Swings;
+  /** What is left when he has none to throw. Where there is nothing, he uses his fists. */
+  empty?: Partial<Swings>;
   /** Reach of the super move while he holds it. */
   whirlReach: number;
   length?: number;
   effect?: ImpactId;
   sound?: SoundId;
-  /** It hits from far away, so robots come closer. */
+  /** It hits from far away, so wooden men come closer. */
   longRange?: boolean;
   thrown?: boolean;
   ammo?: number;
   refillFrames?: number;
 }
 
-/** Kicks become swings, so in a toy fight every hit is made with a toy. */
-const heavySwing = (kick: MoveId, sweep: MoveId, fly: MoveId): Gear["heavy"] => ({
-  kick,
-  spin: kick,
-  sweep,
-  fly,
+const swings = (light: string, heavy: string, low: string, air: string): Swings => ({
+  light,
+  heavy,
+  low,
+  air,
 });
 
 export const GEAR: Record<GearId, Gear> = {
-  pillow: {
+  stick: {
     owner: "kid",
-    name: "Pillow",
+    name: "Short stick",
     price: 100,
-    about: "Wide, soft wallops that shove robots right across the mat.",
-    ratings: [3, 2, 3],
-    replaces: { jab: "pillow1", low: "pillowLow", hammer: "pillowAir" },
-    heavy: heavySwing("pillow3", "pillowLow", "pillowAir"),
+    about: "The first thing every beginner is handed. Quick, in combinations of three.",
+    ratings: [3, 2, 4],
+    swings: swings("stick1", "stick3", "stickLow", "stickAir"),
     whirlReach: 0.47,
-    length: 0.24,
-    effect: "feather",
-    sound: "fluff",
+    length: 0.26,
+    sound: "pad",
   },
-  noodle: {
+  staff: {
     owner: "kid",
-    name: "Pool noodle",
+    name: "Practice staff",
     price: 180,
-    about: "Light, quick and long. Keep them at arm’s length and then some.",
+    about: "Waxwood with padded ends. The longest reach in class.",
     ratings: [2, 4, 5],
-    replaces: { jab: "noodle1", low: "noodleLow", hammer: "noodleAir" },
-    heavy: heavySwing("noodle3", "noodleLow", "noodleAir"),
+    swings: swings("staff1", "staff3", "staffLow", "staffAir"),
     whirlReach: 0.62,
     length: 0.44,
-    sound: "bop",
+    sound: "pad",
   },
-  hammer: {
+  shield: {
     owner: "kid",
-    name: "Squeaky hammer",
+    name: "Kick shield",
     price: 300,
-    about: "Slow, but light hits can’t stop it, and one bonk pops a guard wide open.",
+    about: "Slow, but light hits can’t stop it, and one push opens any guard.",
     ratings: [5, 2, 1],
-    replaces: { jab: "hammer1", low: "hammerLow", hammer: "hammerAir" },
-    heavy: heavySwing("hammer2", "hammerLow", "hammerAir"),
+    swings: swings("shield1", "shield2", "shieldLow", "shieldAir"),
     whirlReach: 0.49,
-    length: 0.235,
-    sound: "squeak",
+    length: 0.2,
+    sound: "padHeavy",
   },
-  yoyo: {
+  ropeball: {
     owner: "kid",
-    name: "Yo-yo",
+    name: "Rope ball",
     price: 420,
-    about: "Hits on the way out, hits on the way back, and pulls robots in.",
+    about: "A cloth ball on a cord. Hits on the way out and on the way back.",
     ratings: [3, 5, 3],
-    replaces: { jab: "yoyo1", low: "yoyoLow", hammer: "yoyoAir" },
+    swings: swings("rope1", "rope1", "ropeLow", "ropeAir"),
     whirlReach: 0.6,
     longRange: true,
-    sound: "clack",
+    sound: "pad",
   },
-  balloon: {
+  bags: {
     owner: "kid",
-    name: "Water balloons",
+    name: "Throwing bags",
     price: 540,
-    about: "Lob them from across the room. A soaked robot moves in slow motion.",
+    about: "Small cloth bags filled with grain, to train the eye and the wrist.",
     ratings: [4, 5, 2],
     ammo: 4,
     refillFrames: 190,
-    replaces: { jab: "splash1", low: "splashLow", hammer: "splashAir" },
-    heavy: heavySwing("splashLow", "splashLow", "splashAir"),
+    swings: swings("bag1", "bagLow", "bagLow", "bagAir"),
     empty: {},
     whirlReach: 0.38,
     longRange: true,
     thrown: true,
   },
-  bubble: {
+  fan: {
     owner: "kid",
-    name: "Bubble wand",
+    name: "Practice fan",
     price: 700,
-    about: "Traps a robot in a big bubble. Land a free combo, then burst it.",
-    ratings: [4, 4, 2],
-    ammo: 3,
-    refillFrames: 190,
-    replaces: { jab: "bubble1", low: "bubbleLow", hammer: "bubbleAir" },
-    heavy: heavySwing("wandBop", "bubbleLow", "bubbleAir"),
-    empty: { jab: "wandBop", low: "bubbleLow" },
+    about: "Snaps open and sends a gust of air. Folded, it raps like a stick.",
+    ratings: [3, 4, 4],
+    swings: swings("fan1", "fanGust", "fanLow", "fanAir"),
     whirlReach: 0.43,
     longRange: true,
-    length: 0.17,
-    effect: "soap",
-    sound: "pop",
+    length: 0.2,
+    sound: "pad",
   },
   pan: {
     owner: "grownup",
     name: "Frying pan",
     price: 100,
-    about: "Wide, ringing swings that shove robots right across the mat.",
+    about: "Wide, ringing swings that push anybody back.",
     ratings: [3, 2, 3],
-    replaces: { jab: "pan1", low: "panLow", hammer: "panAir" },
+    swings: swings("pan1", "pan3", "panLow", "panAir"),
     whirlReach: 0.48,
     length: 0.235,
     effect: "ring",
@@ -133,9 +121,9 @@ export const GEAR: Record<GearId, Gear> = {
     owner: "grownup",
     name: "Baseball bat",
     price: 180,
-    about: "Quick, long swings, then one for the stands. Keep them at bat’s length.",
+    about: "Quick, long swings that keep everybody at bat’s length.",
     ratings: [3, 4, 4],
-    replaces: { jab: "bat1", low: "batLow", hammer: "batAir" },
+    swings: swings("bat1", "bat3", "batLow", "batAir"),
     whirlReach: 0.58,
     length: 0.36,
     sound: "knock",
@@ -146,7 +134,7 @@ export const GEAR: Record<GearId, Gear> = {
     price: 300,
     about: "Slow, but light hits can’t stop it, and one blow cracks a guard wide open.",
     ratings: [5, 2, 1],
-    replaces: { jab: "sledge1", low: "sledgeLow", hammer: "sledgeAir" },
+    swings: swings("sledge1", "sledge2", "sledgeLow", "sledgeAir"),
     whirlReach: 0.5,
     length: 0.25,
     sound: "thud",
@@ -155,9 +143,9 @@ export const GEAR: Record<GearId, Gear> = {
     owner: "grownup",
     name: "Tape measure",
     price: 420,
-    about: "Shoots out, snaps back and drags robots in. Measure twice, hit once.",
+    about: "Shoots out, snaps back and drags the other one in.",
     ratings: [3, 5, 3],
-    replaces: { jab: "tape1", low: "tapeLow", hammer: "tapeAir" },
+    swings: swings("tape1", "tape1", "tapeLow", "tapeAir"),
     whirlReach: 0.6,
     longRange: true,
     sound: "snap",
@@ -166,11 +154,11 @@ export const GEAR: Record<GearId, Gear> = {
     owner: "grownup",
     name: "Paint cans",
     price: 540,
-    about: "Lob them from across the room. A painted robot moves in slow motion.",
+    about: "Lob them from far away. Whoever is covered in paint slows down.",
     ratings: [4, 5, 2],
     ammo: 4,
     refillFrames: 190,
-    replaces: { jab: "paint1", low: "paintLow", hammer: "paintAir" },
+    swings: swings("paint1", "paintLow", "paintLow", "paintAir"),
     empty: {},
     whirlReach: 0.4,
     longRange: true,
@@ -180,12 +168,12 @@ export const GEAR: Record<GearId, Gear> = {
     owner: "grownup",
     name: "Fire extinguisher",
     price: 700,
-    about: "Buries a robot in foam. Land a free combo before it digs itself out.",
+    about: "Buries the other one in foam. Land a free combo before he digs himself out.",
     ratings: [4, 4, 2],
     ammo: 3,
     refillFrames: 190,
-    replaces: { jab: "foam1", low: "foamLow", hammer: "foamAir" },
-    empty: { jab: "foamBonk", low: "foamLow" },
+    swings: swings("foam1", "foamBonk", "foamLow", "foamAir"),
+    empty: { light: "foamBonk", heavy: "foamBonk", low: "foamLow" },
     whirlReach: 0.44,
     longRange: true,
     length: 0.05,
@@ -194,13 +182,12 @@ export const GEAR: Record<GearId, Gear> = {
   },
 };
 
-/** Soft enough to swing at a friend. */
-export const SOFT_TOYS = ["pillow", "noodle", "hammer", "balloon", "bubble"] as const;
-export type SoftToy = (typeof SOFT_TOYS)[number];
-export const isSoftToy = (id: GearId | "bare") => (SOFT_TOYS as readonly string[]).includes(id);
+/** Whoever meets the boy picks one of these, because that is how beginners practise. All of it is padded. */
+export const PADDED = ["stick", "staff", "shield", "bags", "fan"] as const;
+export type PaddedGearId = (typeof PADDED)[number];
 
-const BALLOON_COLOURS = ["#3f9cf5", "#ff6f9f", "#ffb02e"];
-export const balloonColour = (i: number) => BALLOON_COLOURS[i % 3];
+const BAG_COLOURS = ["#2c4a7a", "#8f3427", "#b98a35", "#3f6b4b"];
+export const bagColour = (i: number) => BAG_COLOURS[((i % 4) + 4) % 4];
 const PAINT_COLOURS = ["#ff5a36", "#2f8fe0", "#ffc23d", "#35b56a"];
 export const paintColour = (i: number) => PAINT_COLOURS[((i % 4) + 4) % 4];
 

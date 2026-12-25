@@ -3,48 +3,53 @@ import type { Game } from "../game";
 import { PI } from "../math";
 import { paint, vec } from "../scene/parts";
 
-/** Above his head, high enough for a hat. */
-const HEIGHT = 0.27;
+/** Above their head, high enough for a topknot or a hat. */
+const HEIGHT = 0.21;
 
-/** A blue arrow over your own head, for when there are two of you. */
+/** A pennant in your colour over your own head, for when there are two of you. */
 export class YouMarker {
   private readonly sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: arrow(), transparent: true, depthWrite: false }),
+    new THREE.SpriteMaterial({ map: pennant(), transparent: true, depthWrite: false }),
   );
 
   constructor(private readonly game: Game) {
-    this.sprite.scale.set(0.11, 0.11, 1);
+    this.sprite.scale.set(0.075, 0.075, 1);
     this.sprite.renderOrder = 6;
     game.stage.scene.add(this.sprite);
   }
 
   draw() {
-    const { match, actors, clock, calm } = this.game;
-    this.sprite.visible = actors.length > 1 && ["intro", "fight"].includes(match.phase);
+    const { match, actors, clock, calm, spot } = this.game;
+    const shown = actors.length > 1 && ["intro", "fight"].includes(match.phase);
+    this.sprite.visible = shown && !spot.on;
     if (!this.sprite.visible) return;
-    actors[0].bones.Head.getWorldPosition(head);
-    const hop = calm ? 0 : 0.012 * Math.sin(clock * 5);
+    const [you] = actors;
+    you.bones.Head.getWorldPosition(head);
+    const hop = calm ? 0 : 0.008 * Math.sin(clock * 5);
     this.sprite.position.set(head.x, head.y + HEIGHT + hop, 0.2);
+    this.sprite.material.color.set(you.player.fighter.dye).offsetHSL(0, 0.1, 0.12);
   }
 }
 
 const head = vec();
 
-const arrow = () =>
+const pennant = () =>
   paint(96, 96, (g) => {
-    g.translate(48, 40);
+    g.translate(48, 38);
     g.beginPath();
     for (let i = 0; i < 3; i++) {
       const angle = PI / 2 + (i * 2 * PI) / 3;
-      g[i ? "lineTo" : "moveTo"](Math.cos(angle) * 34, Math.sin(angle) * 34);
+      g[i ? "lineTo" : "moveTo"](Math.cos(angle) * 40, Math.sin(angle) * 40);
     }
     g.closePath();
-    g.lineJoin = "round";
-    g.lineWidth = 20;
-    g.strokeStyle = "#141852";
+    g.lineJoin = "miter";
+    g.lineWidth = 12;
+    g.strokeStyle = "#fff";
     g.stroke();
-    g.lineWidth = 7;
-    g.strokeStyle = g.fillStyle = "#3d5cff";
-    g.stroke();
+    g.fillStyle = "#fff";
     g.fill();
+    g.globalCompositeOperation = "source-atop";
+    g.lineWidth = 7;
+    g.strokeStyle = "#c9c9c9";
+    g.stroke();
   });

@@ -1,52 +1,63 @@
-import { FIGHTERS } from "@/game/data/fighters";
 import type { Action } from "@/game/types";
 import { useUi } from "../game-context";
+import { LABELS } from "../moves/labels";
 import { cx } from "../ui/class-names";
 import { Key } from "../ui/Key";
 import s from "./KeyGuide.module.css";
 
-const GUIDE: readonly { keys: readonly [Action, string][]; label: string }[] = [
-  {
-    keys: [
-      ["left", "A"],
-      ["right", "D"],
-    ],
-    label: "Walk",
-  },
-  { keys: [["up", "W"]], label: "Jump" },
-  { keys: [["down", "S"]], label: "Duck" },
-  { keys: [["punch", "J"]], label: "Punch" },
-  { keys: [["kick", "K"]], label: "Kick" },
-  { keys: [["block", "L"]], label: "Block" },
-  { keys: [["super", "Space"]], label: "Super" },
-];
+type Shown = Exclude<Action, "left" | "right" | "up" | "down">;
 
-/** Friends don't punch and kick each other. */
-const IN_A_TOY_FIGHT: Partial<Record<string, string>> = { Punch: "Swing", Kick: "Big swing" };
+/** `padded` is what they do in a practice bout, where `null` means nothing. */
+const GUIDE: readonly { actions: readonly Shown[]; label: string; padded?: string | null }[] = [
+  { actions: ["lightPunch", "heavyPunch"], label: "Punch", padded: "Swing" },
+  { actions: ["lightKick", "heavyKick"], label: "Kick", padded: "Low, or hard" },
+  { actions: ["special"], label: "Technique" },
+  { actions: ["throw"], label: "Throw", padded: null },
+  { actions: ["super"], label: "Super" },
+];
+const WALK: readonly [Action, string][] = [
+  ["up", "W"],
+  ["left", "A"],
+  ["down", "S"],
+  ["right", "D"],
+];
 
 /** The keys along the bottom. They light up while they are down. In a real fight they go after a while. */
 export function KeyGuide() {
   const pressed = useUi((state) => state.pressed);
   const hasGear = useUi((state) => state.bag.length > 1);
-  const word = useUi(({ save }) => FIGHTERS[save.fighter].gearWord);
-  const label = useUi((state) => state.roundLabel);
-  const versus = useUi((state) => state.mode === "versus");
+  const round = useUi((state) => state.roundLabel);
+  const padded = useUi((state) => state.padded);
+  const device = useUi((state) => state.device);
+  const label = LABELS[device];
   return (
-    <div key={label} className={cx(s.keys, label !== "Practice" && s.brief)}>
-      {GUIDE.map(({ keys, label }) => (
-        <span key={label}>
-          {keys.map(([action, name]) => (
+    <div key={round} className={cx(s.keys, round !== "Training" && s.brief)}>
+      {device === "keys" && (
+        <span>
+          {WALK.map(([action, name]) => (
             <Key key={action} down={pressed[action]}>
               {name}
             </Key>
           ))}
-          {(versus && IN_A_TOY_FIGHT[label]) || label}
+          Move, back is guard
         </span>
-      ))}
+      )}
+      {GUIDE.map(({ actions, label: what, padded: instead }) =>
+        padded && instead === null ? null : (
+          <span key={what}>
+            {actions.map((action) => (
+              <Key key={action} down={pressed[action]}>
+                {label[action]}
+              </Key>
+            ))}
+            {(padded && instead) || what}
+          </span>
+        ),
+      )}
       {hasGear && (
         <span>
-          <Key down={pressed.swap}>Q</Key>
-          Swap {word}
+          <Key down={pressed.swap}>{label.swap}</Key>
+          Gear
         </span>
       )}
     </div>

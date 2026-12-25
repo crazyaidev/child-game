@@ -1,5 +1,21 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { paint, throwAway } from "./parts";
+import type { PlaceLight } from "./place";
+
+/*
+ * Only the sun throws shadows, so the other two lamps would shine into sleeves and folds. The fighters' textures know
+ * how hidden every spot is, and that counts for all light here, not just for what comes from the sky.
+ */
+THREE.ShaderChunk.aomap_fragment += /* glsl */ `
+#ifdef USE_AOMAP
+  float open = smoothstep(0.08, 0.72, ambientOcclusion);
+  reflectedLight.directDiffuse *= open;
+  reflectedLight.directSpecular *= open;
+  #ifdef USE_SHEEN
+    sheenSpecularDirect *= open;
+  #endif
+#endif
+`;
 
 function createRenderer() {
   try {
@@ -14,16 +30,21 @@ function createRenderer() {
 /** The canvas, the camera and the light. */
 export class Stage {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
+  readonly camera = new THREE.PerspectiveCamera(28, 1, 0.1, 60);
   readonly renderer: THREE.WebGLRenderer;
-  readonly fog = new THREE.Fog("#d4ebfa", 3, 11);
+  readonly fog = new THREE.Fog("#d9dfdc", 3, 11);
+  private readonly sun = new THREE.DirectionalLight();
+  private readonly fill = new THREE.DirectionalLight();
+  private readonly rim = new THREE.DirectionalLight();
+  private readonly surroundings = new Map<PlaceLight, THREE.WebGLRenderTarget>();
+  private light?: PlaceLight;
   private readonly resizing: ResizeObserver;
   /** Seconds in a row, roughly, that the machine couldn't keep up. */
   private slowFrames = 0;
 
   /** Throws an error called NoWebGL when the browser can't draw 3D. */
   constructor(private readonly container: HTMLElement) {
-    const { scene } = this;
+    const { scene, sun, fill, rim } = this;
     this.renderer = createRenderer();
     const { renderer } = this;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -33,39 +54,54 @@ export class Stage {
     renderer.domElement.setAttribute("role", "img");
     container.prepend(renderer.domElement);
 
-    scene.background = new THREE.Color("#8ecbf7");
     scene.fog = this.fog;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.5;
-    pmrem.dispose();
-    this.addLights();
+    scene.background = new THREE.Color();
+    sun.target.position.set(0, 0.3, 0);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.006;
+    sun.shadow.radius = 4;
+    const view = { left: -3.6, right: 3.6, top: 2.4, bottom: -1.9, near: 0.5, far: 12 };
+    Object.assign(sun.shadow.camera, view);
+    scene.add(sun, sun.target, fill, rim);
 
     this.resizing = new ResizeObserver(this.resize);
     this.resizing.observe(container);
     this.resize();
   }
 
-  private addLights() {
-    const sun = new THREE.DirectionalLight("#fff0da", 2.6);
-    sun.position.set(-1.7, 3.4, 2.7);
-    sun.target.position.set(0, 0.2, -0.2);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.004;
-    sun.shadow.radius = 4;
-    const view = { left: -2.7, right: 2.7, top: 2.1, bottom: -1.7, near: 0.5, far: 9 };
-    Object.assign(sun.shadow.camera, view);
-    const sky = new THREE.DirectionalLight("#dcebff", 0.7);
-    sky.position.set(2.2, 1.5, 2.5);
-    const rim = new THREE.DirectionalLight("#fff", 0.8);
-    rim.position.set(0.6, 2.2, -2.4);
-    this.scene.add(sun, sun.target, sky, rim);
-  }
-
   get canvas() {
     return this.renderer.domElement;
+  }
+
+  /** Lights the scene the way a place is lit. */
+  lightLike(light: PlaceLight) {
+    this.light = light;
+    const { scene, fog, renderer } = this;
+    (scene.background as THREE.Color).set(light.sky);
+    fog.color.set(light.haze);
+    for (const [lamp, { colour, strength, from }] of [
+      [this.sun, light.sun],
+      [this.fill, light.fill],
+      [this.rim, light.rim],
+    ] as const) {
+      lamp.color.set(colour);
+      lamp.intensity = strength;
+      lamp.position.set(...from);
+    }
+    let around = this.surroundings.get(light);
+    if (!around) this.surroundings.set(light, (around = surround(renderer, light.around)));
+    scene.environment = around.texture;
+    scene.environmentIntensity = light.around.strength;
+    renderer.toneMappingExposure = light.exposure;
+  }
+
+  /** The haze lies behind the fighters, however far away the camera is. */
+  hazeFor(distance: number) {
+    if (!this.light) return;
+    this.fog.near = distance + this.light.hazeFrom;
+    this.fog.far = distance + this.light.hazeTo;
   }
 
   private resize = () => {
@@ -93,19 +129,34 @@ export class Stage {
   dispose() {
     this.resizing.disconnect();
     this.renderer.setAnimationLoop(null);
-    this.scene.traverse((object) => {
-      if (object instanceof THREE.Mesh || object instanceof THREE.Sprite) {
-        object.geometry.dispose();
-        for (const material of [object.material].flat()) {
-          for (const value of Object.values(material)) {
-            if (value instanceof THREE.Texture) value.dispose();
-          }
-          material.dispose();
-        }
-      }
-    });
+    for (const around of this.surroundings.values()) around.dispose();
+    throwAway(this.scene);
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.canvas.remove();
   }
+}
+
+/** What shines on somebody from all sides, and shows in whatever is polished. */
+function surround(renderer: THREE.WebGLRenderer, { above, level, below }: PlaceLight["around"]) {
+  const map = paint(8, 256, (g) => {
+    const sky = g.createLinearGradient(0, 0, 0, 256);
+    sky.addColorStop(0, above);
+    sky.addColorStop(0.46, level);
+    sky.addColorStop(0.52, level);
+    sky.addColorStop(0.6, below);
+    sky.addColorStop(1, below);
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 8, 256);
+  });
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(5, 24, 16),
+    new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, toneMapped: false }),
+  );
+  const scene = new THREE.Scene().add(dome);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const target = pmrem.fromScene(scene, 0.03);
+  pmrem.dispose();
+  throwAway(scene);
+  return target;
 }

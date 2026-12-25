@@ -95,3 +95,39 @@ export class SquashableHair {
     this.press.value = amount;
   }
 }
+
+/** How bright each part of a colour looks. */
+const LUMA = [0.2126, 0.7152, 0.0722] as const;
+
+/** The clothes of a master. A second dye turns all their colours by the same angle, so the cut and the folds stay. */
+export class RedyedSurface {
+  private readonly turn = { value: new THREE.Matrix3() };
+
+  constructor(material: THREE.Material) {
+    material.customProgramCacheKey = () => "redye";
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uTurn = this.turn;
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform mat3 uTurn;")
+        .replace(
+          "#include <map_fragment>",
+          "#include <map_fragment>\ndiffuseColor.rgb = max(uTurn * diffuseColor.rgb, 0.);",
+        );
+    };
+  }
+
+  /** @param dye turns the hue by so many degrees, then more or less colour, and light */
+  apply([degrees, colour, light]: Triple = [0, 1, 1]) {
+    const cos = Math.cos(THREE.MathUtils.degToRad(degrees)) * colour;
+    const sin = Math.sin(THREE.MathUtils.degToRad(degrees)) * colour;
+    const [r, g, b] = LUMA;
+    // the greys stay where they are, and everything else turns round them
+    const cells = [
+      [r + cos * (1 - r) - sin * r, g - cos * g - sin * g, b - cos * b + sin * (1 - b)],
+      [r - cos * r + sin * 0.143, g + cos * (1 - g) + sin * 0.14, b - cos * b - sin * 0.283],
+      [r - cos * r - sin * (1 - r), g - cos * g + sin * g, b + cos * (1 - b) + sin * b],
+    ].flat();
+    const [a11, a12, a13, a21, a22, a23, a31, a32, a33] = cells.map((cell) => cell * light);
+    this.turn.value.set(a11, a12, a13, a21, a22, a23, a31, a32, a33);
+  }
+}

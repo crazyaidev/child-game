@@ -2,7 +2,7 @@ import { freeze } from "../sim/state";
 import type { SoundId } from "../sound";
 import type { Range, Triple } from "../types";
 
-/** A robot's pose, as numbers: body, head, near and far hand (n, f), and both feet (a, c). */
+/** A wooden man's pose, as numbers: body, head, near and far hand (n, f), and both feet (a, c). */
 export interface Pose {
   bx: number;
   by: number;
@@ -25,7 +25,7 @@ export interface Pose {
   fz: number;
 }
 
-/** A robot's attack. Times are in frames, distances in metres. */
+/** A wooden man's attack. Times are in frames, distances in metres. */
 export interface Attack {
   id: AttackId;
   /** How much he likes it, compared with his others. */
@@ -51,7 +51,7 @@ export interface Attack {
   hop?: Triple;
   /** Jumps onto the spot where the fighter is heading: from frame, to frame, height. */
   leap?: Triple;
-  /** Runs across the mat: from frame, to frame, speed. */
+  /** Runs across the platform: from frame, to frame, speed. */
   rush?: Triple;
   crouchHeight?: number;
   floorWaveAt?: number;
@@ -59,15 +59,17 @@ export interface Attack {
 
 export type AttackId =
   "poke" | "double" | "bump" | "spring" | "low" | "jab" | "stomp" | "swing" | "slam" | "charge";
-export type FoeKind = "tick" | "boing" | "clunk";
+export type FoeKind = "sentry" | "longarm" | "bronze";
 
 export interface Foe {
   kind: FoeKind;
   name: string;
   tip: string;
-  paint: string;
-  trim: string;
-  led: string;
+  /** What he is made of, and his joints. */
+  body: string;
+  joints: string;
+  /** His number, in brush strokes on his chest. */
+  number: string;
   hp: number;
   scale?: number;
   halfWidth: number;
@@ -81,8 +83,8 @@ export interface Foe {
   legRadius: number;
   legSpacing: number;
   shoe: Triple;
-  arms: "hose" | "coil";
-  legs: "hose" | "coil";
+  /** Two bars and an elbow, or pieces of wood on a rope that slides out. */
+  arms: "jointed" | "strung";
   walk: number;
   likesGap: number;
   /** Shortest and longest pause between ideas. */
@@ -115,43 +117,42 @@ const BASE = {
   cx: 0.075,
   cy: 0,
 };
-const TICK_IDLE: Pose = { ...BASE, nx: 0.17, ny: 0.31, nz: 0.16, fx: 0.2, fy: 0.36, fz: -0.1 };
-const BOING_IDLE: Pose = { ...BASE, nx: 0.17, ny: 0.42, nz: 0.17, fx: 0.21, fy: 0.47, fz: -0.12 };
-const CLUNK_IDLE: Pose = {
+const SENTRY_IDLE: Pose = { ...BASE, nx: 0.17, ny: 0.43, nz: 0.16, fx: 0.2, fy: 0.48, fz: -0.1 };
+const LONGARM_IDLE: Pose = { ...BASE, nx: 0.17, ny: 0.51, nz: 0.17, fx: 0.21, fy: 0.56, fz: -0.12 };
+const BRONZE_IDLE: Pose = {
   ...BASE,
   lean: 0.1,
   ax: -0.09,
   cx: 0.1,
   nx: 0.2,
-  ny: 0.34,
+  ny: 0.45,
   nz: 0.27,
   fx: 0.25,
-  fy: 0.42,
+  fy: 0.53,
   fz: -0.22,
 };
 
 export const FOES: readonly Foe[] = freeze([
   {
-    kind: "tick",
-    name: "Tick-Tock",
-    tip: "His arms are short. Hit first, then block when his eyes flash.",
-    paint: "#e2553f",
-    trim: "#ffdf9e",
-    led: "#8df0ff",
+    kind: "sentry",
+    name: "The Sentry",
+    tip: "He strikes in short, quick blows. Hit first, and guard when his eyes light up.",
+    body: "#c99b62",
+    joints: "#6b4526",
+    number: "一",
     hp: 120,
-    halfWidth: 0.15,
-    height: 0.64,
-    hipHeight: 0.165,
+    halfWidth: 0.12,
+    height: 0.72,
+    hipHeight: 0.35,
     shoulderHeight: 0.215,
-    shoulderWidth: 0.145,
-    armLength: 0.135,
+    shoulderWidth: 0.112,
+    armLength: 0.142,
     armRadius: 0.021,
-    legLength: 0.085,
-    legRadius: 0.021,
-    legSpacing: 0.062,
-    shoe: [0.115, 0.052, 0.082],
-    arms: "hose",
-    legs: "hose",
+    legLength: 0.17,
+    legRadius: 0.027,
+    legSpacing: 0.055,
+    shoe: [0.12, 0.036, 0.062],
+    arms: "jointed",
     walk: 0.38,
     likesGap: 0.62,
     pause: [22, 50],
@@ -162,8 +163,8 @@ export const FOES: readonly Foe[] = freeze([
     nerve: [0.52, 0.2, 0.16],
     counters: ["poke", "poke", "double"],
     followUps: { poke: ["poke", "double", "bump"], double: ["bump", "poke"], bump: ["poke"] },
-    idle: TICK_IDLE,
-    brace: { nx: 0.16, ny: 0.42, nz: 0.05, fx: 0.18, fy: 0.44, fz: -0.05, lean: -0.04, by: -0.02 },
+    idle: SENTRY_IDLE,
+    brace: { nx: 0.16, ny: 0.55, nz: 0.05, fx: 0.18, fy: 0.57, fz: -0.05, lean: -0.04, by: -0.02 },
     attacks: [
       {
         id: "poke",
@@ -299,26 +300,25 @@ export const FOES: readonly Foe[] = freeze([
     ],
   },
   {
-    kind: "boing",
-    name: "Boing",
-    tip: "Duck when he pulls his glove back high, jump when he aims low. Then rush in.",
-    paint: "#239a88",
-    trim: "#ffd98a",
-    led: "#d6ff7a",
+    kind: "longarm",
+    name: "The Long Arm",
+    tip: "His arms slide out on a rope. Duck when he draws back high, jump when he aims low, then rush in.",
+    body: "#8f6239",
+    joints: "#3f2918",
+    number: "二",
     hp: 150,
-    halfWidth: 0.13,
-    height: 0.78,
-    hipHeight: 0.235,
-    shoulderHeight: 0.215,
-    shoulderWidth: 0.145,
+    halfWidth: 0.12,
+    height: 0.8,
+    hipHeight: 0.39,
+    shoulderHeight: 0.235,
+    shoulderWidth: 0.125,
     armLength: 0.15,
-    armRadius: 0.02,
-    legLength: 0.12,
-    legRadius: 0.024,
-    legSpacing: 0.06,
-    shoe: [0.13, 0.05, 0.088],
-    arms: "coil",
-    legs: "coil",
+    armRadius: 0.022,
+    legLength: 0.19,
+    legRadius: 0.028,
+    legSpacing: 0.058,
+    shoe: [0.13, 0.038, 0.066],
+    arms: "strung",
     walk: 0.44,
     likesGap: 0.92,
     pause: [20, 46],
@@ -334,8 +334,8 @@ export const FOES: readonly Foe[] = freeze([
       spring: ["low", "jab"],
       stomp: ["jab", "low"],
     },
-    idle: BOING_IDLE,
-    brace: { nx: 0.17, ny: 0.56, nz: 0.05, fx: 0.19, fy: 0.58, fz: -0.05, lean: -0.06, by: -0.03 },
+    idle: LONGARM_IDLE,
+    brace: { nx: 0.17, ny: 0.66, nz: 0.05, fx: 0.19, fy: 0.68, fz: -0.05, lean: -0.06, by: -0.03 },
     attacks: [
       {
         id: "spring",
@@ -478,27 +478,26 @@ export const FOES: readonly Foe[] = freeze([
     ],
   },
   {
-    kind: "clunk",
-    name: "Big Clunk",
-    tip: "Jump his floor wave and hit him while he is bent over. Light hits won’t stop his big swings.",
-    paint: "#3d4f94",
-    trim: "#e9b04a",
-    led: "#ffd36b",
+    kind: "bronze",
+    name: "The Bronze Guard",
+    tip: "Jump his ground wave, and hit him while he is bent over. Light hits don’t stop his big swings.",
+    body: "#8a6433",
+    joints: "#4a3318",
+    number: "三",
     hp: 172,
-    halfWidth: 0.27,
-    height: 0.88,
-    scale: 1.26,
-    hipHeight: 0.2,
-    shoulderHeight: 0.285,
-    shoulderWidth: 0.235,
-    armLength: 0.145,
-    armRadius: 0.036,
-    legLength: 0.1,
+    halfWidth: 0.18,
+    height: 0.86,
+    scale: 1.08,
+    hipHeight: 0.36,
+    shoulderHeight: 0.27,
+    shoulderWidth: 0.175,
+    armLength: 0.158,
+    armRadius: 0.034,
+    legLength: 0.178,
     legRadius: 0.042,
-    legSpacing: 0.095,
-    shoe: [0.16, 0.07, 0.125],
-    arms: "hose",
-    legs: "hose",
+    legSpacing: 0.08,
+    shoe: [0.15, 0.05, 0.095],
+    arms: "jointed",
     walk: 0.33,
     likesGap: 0.8,
     pause: [16, 38],
@@ -514,8 +513,8 @@ export const FOES: readonly Foe[] = freeze([
       slam: ["swing", "jab"],
       charge: ["jab"],
     },
-    idle: CLUNK_IDLE,
-    brace: { nx: 0.2, ny: 0.52, nz: 0.09, fx: 0.22, fy: 0.54, fz: -0.08, lean: -0.05, by: -0.02 },
+    idle: BRONZE_IDLE,
+    brace: { nx: 0.2, ny: 0.64, nz: 0.09, fx: 0.22, fy: 0.66, fz: -0.08, lean: -0.05, by: -0.02 },
     attacks: [
       {
         id: "jab",

@@ -1,8 +1,8 @@
-import type { Attack, AttackId, Foe } from "../data/foes";
+import { FOES, type Attack, type AttackId, type Foe } from "../data/foes";
 import type { Level } from "../data/levels";
 import type { Move } from "../data/moves";
-import { boxHits, clamp, ease, FRAME, lerp, MAT_EDGE, sway } from "../math";
-import type { Facing, GearId } from "../types";
+import { boxHits, clamp, ease, FRAME, lerp, ARENA_EDGE, sway } from "../math";
+import type { Facing, Triple } from "../types";
 import type { Match } from "./match";
 import { gearIn, type Player } from "./player";
 import type { Shot } from "./shots";
@@ -16,7 +16,8 @@ export type RobotState =
   | "guardhit"
   | "hit"
   | "air"
-  | "bubble"
+  /** In a heap of foam. */
+  | "buried"
   | "down"
   | "rise"
   | "dizzy"
@@ -24,12 +25,39 @@ export type RobotState =
   | "win";
 
 const GRAVITY = 8.6;
-/** Closer than this, he can be hit, and he can hit. */
+/** Closer than this, he can be hit, and he can hit. For the size his numbers are for. */
 const CLOSE = 0.66;
-/** How much longer or shorter a bubble holds him, by level. */
-const TRAP_LENGTH = [1.15, 1, 0.9, 0.8];
+/** How much longer or shorter foam holds him, by level. */
+const BURIED_FOR = [1.15, 1, 0.9, 0.8];
 
-/** A wind-up robot in a fight. */
+const scaled = (size: number, [from, to, metres]: Triple): Triple => [from, to, metres * size];
+
+/** The same wooden man, taller, with a longer reach and longer steps. */
+function cutTo(foe: Foe, size: number): Foe {
+  return {
+    ...foe,
+    halfWidth: foe.halfWidth * size,
+    height: foe.height * size,
+    walk: foe.walk * size,
+    likesGap: foe.likesGap * size,
+    attacks: foe.attacks.map((attack) => ({
+      ...attack,
+      minGap: attack.minGap * size,
+      maxGap: attack.maxGap * size,
+      hits: attack.hits.map(
+        ([from, to, near, far, low, high]) =>
+          [from, to, near * size, far * size, low * size, high * size] as const,
+      ),
+      ...(attack.lunge && { lunge: scaled(size, attack.lunge) }),
+      ...(attack.hop && { hop: scaled(size, attack.hop) }),
+      ...(attack.leap && { leap: scaled(size, attack.leap) }),
+      ...(attack.rush && { rush: scaled(size, attack.rush) }),
+      ...(attack.crouchHeight && { crouchHeight: attack.crouchHeight * size }),
+    })),
+  };
+}
+
+/** A wooden man in a fight. In the code he is called a robot, because that is what he is: he moves by clockwork. */
 export class Robot implements Target {
   level: Level;
   hp: number;
@@ -61,15 +89,14 @@ export class Robot implements Target {
   wetTint: string | null = null;
   private lag = 0;
 
-  /** Steps he stays trapped, in what, and how many light hits it still takes. */
-  trapFor = 0;
-  trapGear: GearId = "bubble";
-  private trapSkin = 0;
+  /** Steps he stays buried in foam, and how many light hits it still takes. */
+  buriedFor = 0;
+  private foamLeft = 0;
   wobble = 0;
-  /** Too soapy to be trapped again. */
-  soapy = 0;
+  /** Foam doesn't stick to him for this many steps. */
+  private foamProof = 0;
   private landSoftly = false;
-  private trapExplained = false;
+  private foamExplained = false;
 
   /* what he is up to */
   wait = 60;
@@ -98,17 +125,25 @@ export class Robot implements Target {
   private targetIndex = 0;
   private grudge = 0;
 
+  readonly foe: Foe;
+
+  /**
+   * @param place his place in the row of three
+   * @param size how much bigger he is cut than his numbers say
+   */
   constructor(
     private readonly match: Match,
-    readonly foe: Foe,
+    readonly place: number,
+    readonly size: number,
   ) {
+    this.foe = cutTo(FOES[place], size);
     this.hp = this.maxHp = this.foe.hp;
     this.level = match.robotLevel;
     this.setLevel();
   }
 
   save() {
-    return saveState(this, ["match", "foe"]);
+    return saveState(this, ["match", "foe", "place", "size"]);
   }
 
   load(state: State) {
@@ -137,23 +172,23 @@ export class Robot implements Target {
 
   get girth() {
     const { height, halfWidth } = this.foe;
-    return this.trapped ? Math.max(height * 0.5, halfWidth * 1.4) : halfWidth;
+    return this.buried ? Math.max(height * 0.5, halfWidth * 1.4) : halfWidth;
   }
 
   get middle() {
     return this.state === "off" ? 0.42 : this.y + Math.min(0.42, this.foe.height * 0.5);
   }
 
-  get trapped() {
-    return this.state === "bubble";
+  get buried() {
+    return this.state === "buried";
   }
 
   get inTheWay() {
-    return !["off", "down", "bubble"].includes(this.state);
+    return !["off", "down", "buried"].includes(this.state);
   }
 
-  get burstsBubbles() {
-    return this.soapy > 0 || this.safeFor > 0 || !!this.attack?.rush;
+  get shakesOffFoam() {
+    return this.foamProof > 0 || this.safeFor > 0 || !!this.attack?.rush;
   }
 
   get angry() {
@@ -162,6 +197,10 @@ export class Robot implements Target {
 
   private get player() {
     return this.match.players[this.targetIndex];
+  }
+
+  private get close() {
+    return CLOSE * this.size;
   }
 
   private get gap() {
@@ -196,7 +235,7 @@ export class Robot implements Target {
     this.y = this.previousY = 0;
     this.vx = 0;
     this.hp = this.maxHp;
-    this.wet = this.soapy = this.safeFor = 0;
+    this.wet = this.foamProof = this.safeFor = 0;
     this.attack = null;
     this.go("free");
   }
@@ -243,6 +282,16 @@ export class Robot implements Target {
     this.holdGuardFor = frames;
   }
 
+  /** Something he does may still hit somebody who stands there. */
+  menaces(x: number) {
+    if (this.state !== "attack") return false;
+    const { hits, lunge, rush, leap } = this.attack!;
+    if (this.frame > Math.max(...hits.map(([, to]) => to), rush?.[1] ?? 0)) return false;
+    const ahead = (x - this.x) * this.facing;
+    const run = rush || leap ? 1.2 : (lunge?.[2] ?? 0);
+    return ahead > -0.2 && ahead < Math.max(...hits.map(([, , , far]) => far)) + run + 0.3;
+  }
+
   /** On his feet again after a hit: he strikes back, guards, steps away or waits. */
   private recover(fromFloor = false) {
     const { match } = this;
@@ -254,7 +303,7 @@ export class Robot implements Target {
     }
     const [strike, guard, step] = this.foe.nerve.map((v) => v * this.level.nerve);
     const mood = next() * (fromFloor ? 0.68 : 1);
-    if (this.gap < 0.72 && mood < strike) this.begin(this.counter(), true);
+    if (this.gap < 0.72 * this.size && mood < strike) this.begin(this.counter(), true);
     else if (mood < strike + guard) this.guard(18 + next() * 22);
     else if (mood < strike + guard + step) {
       this.stepping = { speed: -1.9, frames: 15 };
@@ -264,7 +313,7 @@ export class Robot implements Target {
 
   /** Out of a close swing, or in under a long one. */
   private dash(gap: number) {
-    const inwards = gap > CLOSE;
+    const inwards = gap > this.close;
     this.stepping = inwards
       ? { speed: 2.9, frames: Math.round(clamp((gap - 0.42) * 46, 8, 26)) }
       : { speed: -2.3, frames: 13 };
@@ -273,36 +322,31 @@ export class Robot implements Target {
     this.match.fx.dust(this.x, 4, 0.6);
   }
 
-  /** A big bubble or a blast of foam got him. */
-  trap(shot: Shot) {
+  /** A blast of foam got him. */
+  bury(shot: Shot) {
     const { match } = this;
     const { fx } = match;
-    const foam = shot.gear === "foam";
-    this.go("bubble");
-    this.trapGear = shot.gear;
+    this.go("buried");
     this.attack = null;
     this.plan = null;
     this.stepping = null;
-    this.trapSkin = 4;
-    this.trapFor = Math.round((this.foe.kind === "clunk" ? 92 : 118) * TRAP_LENGTH[match.level]);
-    this.vx = shot.direction * (foam ? 0.05 : 0.12);
-    if (foam) fx.impact("foam", this.x, this.foe.height * 0.35, 12);
-    fx.sound(foam ? "pff" : "trap");
+    this.foamLeft = 4;
+    this.buriedFor = Math.round((this.foe.kind === "bronze" ? 92 : 118) * BURIED_FOR[match.level]);
+    this.vx = shot.direction * 0.05;
+    fx.impact("foam", this.x, this.foe.height * 0.35, 12);
+    fx.sound("pff");
     match.hitStop = 3;
     match.players[shot.owner].combo = 0;
-    if (this.hp > 0 && !this.trapExplained) {
-      this.trapExplained = true;
-      fx.say("Trapped! Now hit him", shot.owner, 130);
+    if (this.hp > 0 && !this.foamExplained) {
+      this.foamExplained = true;
+      fx.say("He is stuck. Now hit him", shot.owner, 130);
     }
   }
 
-  private burstTrap() {
-    const { x, y, foe, trapGear } = this;
-    this.match.shots.pop(
-      { x, y: y + foe.height * 0.45, gear: trapGear },
-      trapGear === "foam" ? 14 : 7,
-    );
-    this.soapy = 170;
+  private burstOut() {
+    const { x, y, foe } = this;
+    this.match.shots.pop({ x, y: y + foe.height * 0.45 }, 14);
+    this.foamProof = 170;
   }
 
   /* ---------------- one step ---------------- */
@@ -311,7 +355,7 @@ export class Robot implements Target {
     this.pickTarget();
     this.previousX = this.x;
     this.previousY = this.y;
-    if (this.soapy > 0) this.soapy--;
+    if (this.foamProof > 0) this.foamProof--;
     if (this.wet > 0 && this.drip()) return;
     this.frame++;
     if (this.safeFor > 0) this.safeFor--;
@@ -325,7 +369,7 @@ export class Robot implements Target {
     const { fx, random } = this.match;
     this.wet--;
     if (this.wet % 9 === 0) {
-      fx.emit(this.wetTint ? "drip" : "drop", {
+      fx.emit("drip", {
         tint: this.wetTint ?? undefined,
         x: this.x + (random.next() - 0.5) * this.halfWidth * 2,
         y: this.y + this.foe.height * (0.3 + random.next() * 0.5),
@@ -377,8 +421,8 @@ export class Robot implements Target {
       case "air":
         this.fall();
         break;
-      case "bubble":
-        this.float();
+      case "buried":
+        this.sitInFoam();
         break;
       case "down":
         this.vx *= 0.8;
@@ -418,13 +462,12 @@ export class Robot implements Target {
     } else this.go("down");
   }
 
-  private float() {
+  private sitInFoam() {
     this.vx *= 0.96;
     if (this.wobble > 0) this.wobble--;
-    const height = this.trapGear === "foam" ? 0 : 0.13 + 0.03 * sway(this.frame * 0.09);
-    this.y = lerp(this.y, height, 0.07);
-    if (--this.trapFor > 0) return;
-    this.burstTrap();
+    this.y = lerp(this.y, 0, 0.07);
+    if (--this.buriedFor > 0) return;
+    this.burstOut();
     this.landSoftly = true;
     this.vy = 0.1;
     this.go("air");
@@ -434,15 +477,8 @@ export class Robot implements Target {
     const { fx, random } = this.match;
     this.vx *= 0.8;
     if (this.frame % 16 === 1) {
-      fx.emit("star", {
-        x: this.x + (random.next() - 0.5) * 0.2,
-        y: this.foe.height + 0.05,
-        vy: 0.25,
-        from: 0.07,
-        to: 0.03,
-        life: 28,
-        spin: 4,
-      });
+      const { height, size } = this;
+      fx.splinters(this.x + (random.next() - 0.5) * 0.2 * size, this.y + height * 0.8, 1);
     }
     if (this.frame < this.dizzyFor) return;
     this.dizzyFor = 66;
@@ -498,7 +534,7 @@ export class Robot implements Target {
     this.stepping = null;
     if (!this.attackAfterStep) return;
     this.attackAfterStep = false;
-    if (gap < CLOSE) this.begin(this.counter(), true);
+    if (gap < this.close) this.begin(this.counter(), true);
   }
 
   /** Guards or steps away from a swing, once per swing, if he notices in time. */
@@ -510,8 +546,8 @@ export class Robot implements Target {
     if (player.frame < Math.max(3, foe.reaction + level.reaction)) return false;
     this.noticedAttack = player.attackCount;
 
-    const reach = move.cord ? 1.0 : gearIn(player.hand) && move.usesGear ? move.reach + 0.12 : 0.6;
-    if (gap >= Math.max(CLOSE, reach + this.halfWidth * 0.4) || move.super) return false;
+    const reach = move.cord ? 1.2 : player.reachOf(move) + 0.12;
+    if (gap >= Math.max(this.close, reach + this.halfWidth * 0.4) || move.rank === 4) return false;
     const mood = random.next();
     const guards =
       foe.guard * level.guard +
@@ -522,7 +558,7 @@ export class Robot implements Target {
       this.guard(20 + random.next() * 16);
       return true;
     }
-    if (mood < guards + level.dodge * (gap > CLOSE ? 1.8 : 1)) {
+    if (mood < guards + level.dodge * (gap > this.close ? 1.8 : 1)) {
       this.dash(gap);
       return true;
     }
@@ -532,7 +568,7 @@ export class Robot implements Target {
   private answerJump(gap: number) {
     const { player } = this;
     const { random } = this.match;
-    const above = player.state === "air" && player.y > 0.16 && gap < 0.85;
+    const above = player.state === "air" && player.y > 0.16 && gap < 0.85 * this.size;
     if (!above || player.attackCount === this.noticedJump) return false;
     this.noticedJump = player.attackCount;
     if (random.next() >= this.level.antiAir) return false;
@@ -553,8 +589,8 @@ export class Robot implements Target {
     if (!shot) return false;
     shot.noticed = true;
     const mood = random.next();
-    if (shot.kind === "bubble") {
-      // a quick punch bursts it before it reaches him
+    if (shot.kind === "puff") {
+      // a quick punch blows it apart before it reaches him
       const punch = foe.attacks.find(({ id }) => id === "jab" || id === "poke");
       if (mood >= level.guard * 0.24 || !punch) return false;
       this.begin(punch);
@@ -581,7 +617,7 @@ export class Robot implements Target {
     const { player } = this;
     const { random } = this.match;
     const move = player.state === "attack" ? player.move! : null;
-    if (!move?.heavy || player.hitsLanded || gap >= 0.75) return false;
+    if (!move || move.rank < 2 || player.hitsLanded || gap >= 0.75 * this.size) return false;
     const missed = player.frame > move.active[1] && player.frame < move.active[1] + 6;
     if (!missed || player.attackCount === this.noticedMiss) return false;
     this.noticedMiss = player.attackCount;
@@ -604,7 +640,7 @@ export class Robot implements Target {
     const { foe } = this;
     const longRange = gearIn(this.player.hand)?.longRange;
     const likes =
-      (longRange ? Math.min(foe.likesGap, 0.62) : foe.likesGap) +
+      (longRange ? Math.min(foe.likesGap, 0.62 * this.size) : foe.likesGap) +
       0.1 * sway(this.frame * 0.03 + this.x * 3);
     this.walk(gap > likes + 0.1 ? 1 : gap < likes - 0.14 ? -0.8 : 0);
   }
@@ -613,7 +649,7 @@ export class Robot implements Target {
   private makePlan(gap: number, hurried: number) {
     const { foe, level, player } = this;
     const { habits, random } = this.match;
-    const near = gap < CLOSE;
+    const near = gap < this.close;
     const options: [weight: number, choose: () => void][] = foe.attacks.map((attack) => [
       this.appeal(attack, gap, player.state),
       () => {
@@ -713,11 +749,11 @@ export class Robot implements Target {
     }
     this.vx = this.facing * speed;
     if (frame % 5 === 0) fx.dust(this.x - this.facing * 0.15, 2, 0.6);
-    if (Math.abs(this.x) >= MAT_EDGE - 0.02 && this.x * this.facing > 0) {
+    if (Math.abs(this.x) >= ARENA_EDGE - 0.02 && this.x * this.facing > 0) {
       this.vx = -this.facing * 1.2;
       this.go("dizzy");
       fx.sound("clank");
-      fx.nuts(this.x, 0.6, 5);
+      fx.splinters(this.x, 0.6, 5);
       fx.shake(8);
       return true;
     }
@@ -739,7 +775,7 @@ export class Robot implements Target {
       if (frame < from || frame > to) return;
       const box = [near, far, this.y + low, this.y + high] as const;
       for (const shot of shots.list) {
-        if (shot.kind === "balloon") continue;
+        if (shot.kind === "thrown" || shot.kind === "gust") continue;
         const { x, y, radius } = shot;
         if (boxHits(this.x, this.facing, box, x, radius, y - radius, y + radius)) shot.burst = true;
       }
@@ -784,6 +820,41 @@ export class Robot implements Target {
       lerp(shortest, longest, random.next()) * this.level.pause * (this.angry ? 0.5 : 0.7);
   }
 
+  /* ---------------- in somebody's hands ---------------- */
+
+  get graspable() {
+    if (this.safeFor > 0 || this.y > 0.02) return false;
+    return ["free", "guard", "guardhit", "hit", "dizzy", "attack"].includes(this.state);
+  }
+
+  /** Can't do anything for a moment. */
+  stagger(steps: number) {
+    this.attack = null;
+    this.plan = null;
+    this.stepping = null;
+    this.go("hit");
+    this.stun = steps;
+    this.hitHigh = true;
+    this.vx = 0;
+  }
+
+  seize(by: Player) {
+    this.stagger(by.move!.grab!.release + 8);
+    this.y = 0;
+  }
+
+  /** The Bronze Guard can be shoved, but nobody lifts him. */
+  carry(x: number, y: number) {
+    if (this.foe.kind === "bronze") return;
+    this.x = x;
+    this.y = y;
+  }
+
+  letFly(move: Move, by: Player) {
+    this.y = 0;
+    this.takeHit({ ...move, breaksGuard: false, push: Math.abs(move.push) }, by);
+  }
+
   /* ---------------- being hit ---------------- */
 
   takeHit(move: Move, by: Player, shot?: Shot) {
@@ -796,21 +867,22 @@ export class Robot implements Target {
     const x = this.x - away * this.halfWidth * 0.7;
     this.grudge = 90;
     this.turnTo(by);
-    if (move.super) this.facePlayer();
+    if (move.rank === 4) this.facePlayer();
     if (move.soak) {
       this.wet = Math.max(this.wet, this.state === "guard" ? move.soak * 0.6 : move.soak);
       this.wetTint = shot?.tint ?? null;
     }
 
     // the same long shot again and again: he sees it coming
-    const fromAfar = (move.cord || move.shot) && !move.low && Math.abs(this.x - by.x) > 0.6;
+    const fromAfar =
+      (move.cord || move.shot) && !move.low && Math.abs(this.x - by.x) > 0.6 * this.size;
     if (fromAfar && this.state === "free" && !match.practice) {
       const { foe, level } = this;
       const learned = foe.learning * level.learning * 1.7 * match.habits.leaning;
       if (random.next() < clamp(0.1 + foe.guard * level.guard + learned, 0, 0.85)) this.guard(16);
     }
 
-    if (this.state === "guard" && !move.low && !move.super && !move.breaksGuard) {
+    if (this.state === "guard" && !move.low && move.rank < 4 && !move.breaksGuard) {
       this.takeOnGuard(move, by, away, x, y, !!shot);
       return;
     }
@@ -818,26 +890,24 @@ export class Robot implements Target {
       this.loseGuard(move, by, away, x, y);
       return;
     }
-    if (this.state === "bubble") {
+    if (this.state === "buried") {
       const bursts =
-        move.heavy ||
-        move.super ||
+        move.rank > 1 ||
         move.shot ||
         move.air ||
-        --this.trapSkin <= 0 ||
+        --this.foamLeft <= 0 ||
         this.hp <= move.damage * 1.3;
       if (!bursts) {
-        this.takeInTrap(move, by, away, x, y);
+        this.takeInFoam(move, by, away, x, y);
         return;
       }
-      this.burstTrap();
+      this.burstOut();
       this.attack = null;
       move = {
         ...move,
         damage: Math.round(move.damage * 1.5) + 8,
         lift: Math.max(move.lift ?? 0, 1.9),
         push: Math.max(0.9, Math.abs(move.push)),
-        word: this.trapGear === "foam" ? "FOOMP!" : "POP!",
         hitStop: 9,
       };
     }
@@ -861,22 +931,26 @@ export class Robot implements Target {
       tint: "#cfe9ff",
     });
     this.hp = Math.max(1, this.hp - 1);
-    by.gainHoney(3);
+    by.gain(3);
     by.guarded++;
 
     const { gap } = this;
-    if (gap > 0.62 && !match.practice && match.random.next() < 0.3 + this.level.followUp * 0.7) {
+    if (
+      gap > 0.62 * this.size &&
+      !match.practice &&
+      match.random.next() < 0.3 + this.level.followUp * 0.7
+    ) {
       this.go("free");
       this.dash(gap);
       return;
     }
-    if (++this.blockedInARow >= (this.foe.kind === "clunk" ? 2 : 3) && !match.practice) {
+    if (++this.blockedInARow >= (this.foe.kind === "bronze" ? 2 : 3) && !match.practice) {
       this.begin(this.counter(), true);
-      if (move.heavy) by.vx *= 1.5;
+      if (move.rank > 1) by.vx *= 1.5;
       return;
     }
     if (match.practice) fx.say("Blocked", by.index);
-    else if (by.guarded === 3) fx.say("He’s guarding! Go low", by.index, 130);
+    else if (by.guarded === 3) fx.say("He’s guarding. Go low", by.index, 130);
   }
 
   private loseGuard(move: Move, by: Player, away: number, x: number, y: number) {
@@ -891,33 +965,33 @@ export class Robot implements Target {
     fx.sound(move.sound);
     fx.sound("crack");
     fx.burst(x, y, 9, true);
-    fx.nuts(x, y, 5);
+    fx.splinters(x, y, 5);
     fx.shake(8);
-    fx.cheer(1);
+    fx.stir(1);
     by.combo = 1;
     by.comboTimer = 80;
     fx.say("Guard popped open!", by.index, 130);
   }
 
   /** A light hit while he is trapped: it holds him longer. */
-  private takeInTrap(move: Move, by: Player, away: number, x: number, y: number) {
+  private takeInFoam(move: Move, by: Player, away: number, x: number, y: number) {
     const { match } = this;
     const { fx } = match;
     const damage = Math.max(1, Math.round(move.damage * 1.3));
     this.hp = Math.max(1, this.hp - damage);
     if (match.practice && this.hp <= 1) this.hp = this.maxHp;
-    this.trapFor += 16;
+    this.buriedFor += 16;
     this.vx = away * 0.25;
     this.wobble = 12;
     this.flash = 5;
     by.addToCombo(80);
     by.dealt += damage;
-    by.gainHoney(4, damage * 0.8);
+    by.gain(4, damage * 0.8);
     match.hitStop = move.hitStop;
     fx.sound(move.sound);
     fx.burst(x, y, 4);
-    fx.impact(this.trapGear === "foam" ? "foam" : "soap", x, y, 3);
-    fx.cheer(0.4);
+    fx.impact("foam", x, y, 3);
+    fx.stir(0.4);
   }
 
   private take(move: Move, by: Player, away: number, x: number, y: number, shot?: Shot) {
@@ -927,55 +1001,36 @@ export class Robot implements Target {
     const armored =
       striking &&
       (this.attack!.armor || this.grit) &&
-      (!move.heavy || (this.grit && this.foe.kind === "clunk")) &&
-      !move.super;
-    const stunned = ["hit", "air", "dizzy", "guardhit", "bubble"].includes(this.state);
-    if (!stunned && !move.super) by.combo = 0;
-    if (move.super && by.comboTimer <= 0) by.combo = 0;
+      (move.rank < 2 || (this.grit && this.foe.kind === "bronze")) &&
+      move.rank < 4;
+    const stunned = ["hit", "air", "dizzy", "guardhit", "buried"].includes(this.state);
+    if (!stunned && move.rank < 4) by.combo = 0;
+    if (move.rank === 4 && by.comboTimer <= 0) by.combo = 0;
     by.addToCombo(70);
 
-    let damage = Math.max(
+    const damage = Math.max(
       1,
       Math.round(
         move.damage * Math.max(0.5, 1 - 0.07 * Math.max(0, by.combo - 3)) * (armored ? 0.6 : 1),
       ),
     );
-    const lastOfSuper = !!move.super && by.frame >= move.active[1] - move.repeatsEvery!;
-    if (lastOfSuper) damage += 6;
     this.hp = Math.max(0, this.hp - damage);
     by.dealt += damage;
     if (match.practice && this.hp <= 0) this.hp = this.maxHp;
-    const { honey } = by;
-    if (!move.super) by.gainHoney(4, damage * 0.8);
-    if (honey < 100 && by.honey >= 100) fx.sound("full");
+    const { power } = by;
+    if (move.rank < 4) by.gain(4, damage * 0.8);
+    if (power < 100 && by.power >= 100) fx.sound("full");
 
-    const big = move.heavy || move.air;
+    const big = move.rank > 1 || move.air;
     match.hitStop = move.hitStop;
     this.flash = 5;
     fx.sound(move.sound);
     if (!move.usesGear && random.next() < 0.5) fx.sound("clank");
     fx.burst(x, y, big ? 8 : 4, big);
-    fx.nuts(x, y, move.heavy ? 4 : 1);
+    fx.splinters(x, y, move.rank > 1 ? 4 : 1);
     if (move.effect) fx.impact(move.effect, x, y, big ? 9 : 4, shot?.tint);
-    fx.shake(move.heavy ? 7 : move.air ? 6 : 2);
-    fx.cheer(big ? 1 : 0.4);
-    if (move.word || lastOfSuper) {
-      const word =
-        typeof move.word === "string" && !lastOfSuper
-          ? move.word
-          : random.pick(["POW!", "BOP!", "WHAM!", "BONK!"]);
-      fx.word(word, {
-        x: x + away * 0.16,
-        y: Math.min(y + 0.3, 0.98),
-        z: 0.34,
-        vy: 0.22,
-        from: 0.3,
-        to: 0.3,
-        pops: true,
-        angle: (random.next() - 0.5) * 0.3,
-        life: 34,
-      });
-    }
+    fx.shake(move.rank > 1 ? 7 : move.air ? 6 : 2);
+    fx.stir(big ? 1 : 0.4);
 
     if (this.hp <= 0) {
       this.attack = null;
@@ -987,14 +1042,14 @@ export class Robot implements Target {
       return;
     }
     if (armored) {
-      // a pillow or a pan still shoves him out of reach
+      // a shield or a pan still shoves him out of reach
       if (move.shoves) this.vx = away * move.push * 0.9;
       return;
     }
 
-    let lift = lastOfSuper ? 2.6 : (move.lift ?? 0);
+    let lift = move.lift ?? 0;
     let { push } = move;
-    if (by.combo >= this.foe.comboLimit + this.level.comboLimit && !move.super) {
+    if (by.combo >= this.foe.comboLimit + this.level.comboLimit && move.rank < 4) {
       lift = Math.max(lift, 1.7);
       push = Math.max(2.0, push);
     }
@@ -1002,7 +1057,7 @@ export class Robot implements Target {
     this.plan = null;
     this.stepping = null;
     this.attack = null;
-    const heavySet = this.foe.kind === "clunk";
+    const heavySet = this.foe.kind === "bronze";
     if (lift || this.y > 0.02) {
       this.go("air");
       this.vy = lift || 1.4;

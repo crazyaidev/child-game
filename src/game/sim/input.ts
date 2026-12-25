@@ -1,40 +1,104 @@
-import type { Action } from "../types";
+import type { Motion } from "../data/moves";
+import type { Action, Button, Facing } from "../types";
 
 export const ACTIONS: readonly Action[] = [
   "left",
   "right",
   "up",
   "down",
-  "punch",
-  "kick",
-  "block",
+  "lightPunch",
+  "heavyPunch",
+  "lightKick",
+  "heavyKick",
+  "special",
+  "throw",
   "super",
 ];
+export const BUTTONS: readonly Button[] = ["lightPunch", "heavyPunch", "lightKick", "heavyKick"];
 
+const COUNT = ACTIONS.length;
+const HELD = (1 << COUNT) - 1;
+const SWAP = 2 * COUNT;
 const bitOf = (action: Action) => 1 << ACTIONS.indexOf(action);
 
 /**
- * What one player does in one step, packed into a number that is cheap to send. Bits 0 to 7 are the actions he holds
- * down, bits 8 to 15 the ones he has just pressed, and the three after that ask for something from his bag:
+ * What one player does in one step, packed into a number that is cheap to send. Bits 0 to 10 are the actions he holds
+ * down, bits 11 to 21 the ones he has just pressed, and the three after that ask for something from his bag:
  * 1 is the next thing, from 2 on it is a place in the bag.
  */
 export type InputBits = number;
 
-const PRESSED = 8;
-const SWAP = 16;
-
 /** The same keys still held, with nothing new pressed. The best guess for a step that hasn't arrived yet. */
-export const stillHeld = (bits: InputBits): InputBits => bits & 0xff;
+export const stillHeld = (bits: InputBits): InputBits => bits & HELD;
 
+const LEFTS = 1 | (1 << COUNT);
 /** The same keys on a mat that is turned round: left is right, and right is left. */
 export const turnRound = (bits: InputBits): InputBits =>
-  (bits & ~0x0303) | ((bits & 0x0101) << 1) | ((bits & 0x0202) >> 1);
+  (bits & ~(LEFTS | (LEFTS << 1))) | ((bits & LEFTS) << 1) | ((bits >> 1) & LEFTS);
+
+/** Input made by hand, for whoever plays without a keyboard. */
+export const bitsFor = (held: readonly Action[], pressed: readonly Action[] = []): InputBits =>
+  held.reduce((bits, action) => bits | bitOf(action), 0) |
+  pressed.reduce((bits, action) => bits | bitOf(action) | (bitOf(action) << COUNT), 0);
+
+/** Asks for something from the bag, by its place in it. */
+export const swapTo = (place: number): InputBits => (place + 2) << SWAP;
+
+/** What he wants to do next. */
+export type Wish = Button | "special1" | "special2" | "special3" | "throw" | "super";
+
+/** How long a press still counts, in steps, so pressing a little early works. */
+const PATIENCE = 10;
+/** Light punch and light kick within this many steps are a throw. */
+const TOGETHER = 4;
+/** The longest a direction may take in the middle of a command, and the longest pause before the button. */
+const SLOWEST = 13;
+/** Two taps this close together are a dash. */
+const DOUBLE_TAP = 15;
+
+const NEVER = -999;
+
+/** Directions as on a number pad: 5 is the middle, 6 is ahead and 2 is down. A corner may be cut. */
+const DRAWN: Record<Motion | "super", readonly (readonly number[])[]> = {
+  "236": [
+    [2, 3, 6],
+    [2, 6],
+  ],
+  "214": [
+    [2, 1, 4],
+    [2, 4],
+  ],
+  "623": [
+    [6, 2, 3],
+    [6, 3, 2, 3],
+  ],
+  super: [
+    [2, 3, 6, 2, 3, 6],
+    [2, 6, 2, 6],
+  ],
+};
+
+/** The same direction for somebody who faces the other way. */
+const mirrored = (pad: number) => (pad % 3 === 1 ? pad + 2 : pad % 3 === 0 ? pad - 2 : pad);
 
 /** What a player holds down in the fight, and what he asked for a moment ago. */
 export class Input {
   readonly held = none(false);
-  /** Steps left in which a press still counts, so pressing a little early works. */
-  readonly asked = none(0);
+  /** The next thing he wants to do, and the steps for which it still counts. */
+  wish: Wish | null = null;
+  private wishFor = 0;
+  /** Steps in which he still wants to jump. */
+  private jumpFor = 0;
+  /** The way he wants to dash, for as many steps: -1 is left, 1 is right. */
+  private dashTo = 0;
+  private dashFor = 0;
+
+  private clock = 0;
+  /** Where the stick has been, newest last: the step in which it got there, times ten, plus the direction. */
+  private readonly trail: number[] = [];
+  /** When he pressed the two light buttons. */
+  private punchedAt = NEVER;
+  private kickedAt = 2 * NEVER;
 
   /** -1 is left, 1 is right. */
   get direction() {
@@ -42,12 +106,19 @@ export class Input {
   }
 
   hold(bits: InputBits) {
-    for (const action of ACTIONS) this.held[action] = !!(bits & bitOf(action));
+    this.clock++;
+    ACTIONS.forEach((action, i) => (this.held[action] = !!(bits & (1 << i))));
+    const { trail, held } = this;
+    const pad = 5 + this.direction + (held.up ? 3 : held.down ? -3 : 0);
+    if (trail.length && trail[trail.length - 1] % 10 === pad) return;
+    trail.push(this.clock * 10 + pad);
+    if (trail.length > 14) trail.shift();
+    this.noticeDash();
   }
 
-  /** Every press in these bits counts for a moment. */
+  /** Every press in these bits. */
   static pressed(bits: InputBits) {
-    return ACTIONS.filter((action) => bits & (bitOf(action) << PRESSED));
+    return ACTIONS.filter((_, i) => bits & (1 << (i + COUNT)));
   }
 
   /** What he wants from his bag: a place in it, "next", or nothing. */
@@ -56,19 +127,108 @@ export class Input {
     return asked === 0 ? null : asked === 1 ? "next" : asked - 2;
   }
 
-  ask(action: Action) {
-    this.asked[action] = action === "super" ? 14 : 11;
+  /* ---------------- wishes ---------------- */
+
+  want(wish: Wish) {
+    this.wish = wish;
+    this.wishFor = wish === "super" ? PATIENCE + 4 : PATIENCE;
   }
 
+  /** Keeps the wish alive for one more step. */
+  waitABit() {
+    if (this.wish) this.wishFor = Math.max(this.wishFor, 2);
+  }
+
+  /** Takes the wish, whatever becomes of it. */
+  takeWish() {
+    const { wish } = this;
+    this.wish = null;
+    return wish;
+  }
+
+  wantToJump() {
+    this.jumpFor = PATIENCE;
+  }
+
+  /** Holding up jumps again and again. */
+  takeJump() {
+    const jumps = this.jumpFor > 0 || this.held.up;
+    this.jumpFor = 0;
+    return jumps;
+  }
+
+  /** Returns the way he wants to dash, or 0. */
+  takeDash() {
+    const { dashTo } = this;
+    this.dashTo = 0;
+    return dashTo;
+  }
+
+  private noticeDash() {
+    const { trail } = this;
+    const [first, middle, last] = trail.slice(-3);
+    const pad = last % 10;
+    if ((pad !== 4 && pad !== 6) || first % 10 !== pad || middle % 10 !== 5) return;
+    if ((last - first) / 10 > DOUBLE_TAP) return;
+    this.dashTo = pad - 5;
+    this.dashFor = 6;
+  }
+
+  /** Light punch and light kick at the same time are a throw. */
+  bothLights(button: Button) {
+    if (button === "lightPunch") this.punchedAt = this.clock;
+    else if (button === "lightKick") this.kickedAt = this.clock;
+    else return false;
+    const together = Math.abs(this.punchedAt - this.kickedAt) < TOGETHER;
+    if (together) this.punchedAt = NEVER;
+    return together;
+  }
+
+  /** Whether the stick has just drawn a command, for somebody who faces this way. */
+  drew(command: Motion | "super", facing: Facing) {
+    return DRAWN[command].some((way) => this.follows(way, facing));
+  }
+
+  /** Looks back along the trail for each direction, the last one first. */
+  private follows(way: readonly number[], facing: Facing) {
+    const { trail } = this;
+    let i = trail.length - 1;
+    let end = this.clock;
+    let latest = this.clock;
+    for (let step = way.length - 1; step >= 0; step--) {
+      for (; ; i--) {
+        if (i < 0 || latest - end > SLOWEST) return false;
+        const pad = trail[i] % 10;
+        if ((facing > 0 ? pad : mirrored(pad)) === way[step]) break;
+        end = Math.floor(trail[i] / 10);
+      }
+      const began = Math.floor(trail[i] / 10);
+      // he can take his time only over the first direction
+      if (step > 0 && end - began > SLOWEST) return false;
+      latest = end = began;
+      i--;
+    }
+    return true;
+  }
+
+  /** The stick starts from scratch, so one command isn't read twice. */
+  wipeTrail() {
+    this.trail.length = 0;
+  }
+
+  /* ---------------- time ---------------- */
+
   step() {
-    for (const action of ACTIONS) if (this.asked[action] > 0) this.asked[action]--;
+    if (this.wishFor > 0 && --this.wishFor === 0) this.wish = null;
+    if (this.jumpFor > 0) this.jumpFor--;
+    if (this.dashFor > 0 && --this.dashFor === 0) this.dashTo = 0;
   }
 
   forget() {
-    for (const action of ACTIONS) {
-      this.asked[action] = 0;
-      this.held[action] = false;
-    }
+    this.wish = null;
+    this.wishFor = this.jumpFor = this.dashFor = this.dashTo = 0;
+    this.trail.length = 0;
+    for (const action of ACTIONS) this.held[action] = false;
   }
 }
 
@@ -115,7 +275,7 @@ export class Controls {
 
   /** Everything since the last step. */
   take(): InputBits {
-    let bits = (this.pressed << PRESSED) | (this.swap << SWAP);
+    let bits = (this.pressed << COUNT) | (this.swap << SWAP);
     for (const action of ACTIONS) if (this.sources.get(action)?.size) bits |= bitOf(action);
     this.pressed = 0;
     this.swap = 0;

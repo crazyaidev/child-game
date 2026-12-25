@@ -1,12 +1,14 @@
+import { FIGHTER_IDS } from "@/game/data/fighters";
 import { LEVELS } from "@/game/data/levels";
 import type { OnlineMode } from "@/game/online/messages";
 import type { LevelIndex } from "@/game/types";
+import { Roster } from "../cloth/Roster";
 import { useClick, useGame, useUi } from "../game-context";
-import { FighterPicker } from "../screens/FighterPicker";
+import { FighterFacts } from "../moves/FighterFacts";
 import { OutfitPicker } from "../screens/OutfitPicker";
-import { Screen } from "../screens/Screen";
+import { Screen, type ScreenAction } from "../screens/Screen";
+import { fetchText } from "../screens/SelectScreen";
 import { Segments } from "../ui/Segments";
-import s from "./ChoosingScreen.module.css";
 import { FriendBar } from "./FriendBar";
 import { Waiting } from "./Waiting";
 import { friendIn } from "./words";
@@ -15,12 +17,12 @@ const MODES: readonly { mode: OnlineMode; name: string; note: string }[] = [
   {
     mode: "versus",
     name: "Each other",
-    note: "A toy fight, with soft toys only. Whoever wins two rounds wins.",
+    note: "Whoever wins two rounds wins. With the boy, it is a practice bout: both get the same padded gear.",
   },
   {
     mode: "team",
-    name: "The robots",
-    note: "Side by side against all three robots, with whatever is in your bags.",
+    name: "The wooden men",
+    note: "Side by side against all three, with whatever is in your bags.",
   },
 ];
 
@@ -28,28 +30,37 @@ const MODES: readonly { mode: OnlineMode; name: string; note: string }[] = [
 export function ChoosingScreen() {
   const game = useGame();
   const { ready, friend } = useUi((state) => state.online);
+  const { fighter, kit } = useUi((state) => state.save);
+  const fetching = useUi((state) => state.fetching);
   const { online } = game;
+  const picked = fetching?.fighter ?? fighter;
+  const action: ScreenAction = fetching
+    ? { label: fetchText(fetching), onSelect: () => {}, disabled: true }
+    : ready
+      ? { label: "Stop waiting", onSelect: () => online.setReady(false) }
+      : { label: "I’m ready", icon: "check", onSelect: () => online.setReady(true) };
   return (
-    <Screen
-      title="Pick your fighter"
-      purse={false}
-      onBack={game.showTitle}
-      bar={
-        <div className={s.friend}>
-          <FriendBar meanwhile="Choosing" />
-        </div>
-      }
-      status={ready && <Waiting>Waiting for {friendIn(friend)}</Waiting>}
-      actions={[
-        ready
-          ? { label: "Stop waiting", onSelect: () => online.setReady(false) }
-          : { label: "I’m ready", icon: "check", onSelect: () => online.setReady(true) },
-      ]}
-    >
-      <FighterPicker low />
-      <OutfitPicker />
-      <WhatToPlay />
-    </Screen>
+    <>
+      <Roster
+        label="Your fighter"
+        ids={FIGHTER_IDS}
+        picked={picked}
+        wears={(id) => kit[id].wears}
+        onPick={(id) => void game.pickFighter(id)}
+      />
+      <Screen
+        title="Choose your fighter"
+        purse={false}
+        onBack={game.showTitle}
+        bar={<FriendBar meanwhile="Choosing" />}
+        status={ready && <Waiting>Waiting for {friendIn(friend)}</Waiting>}
+        actions={[action]}
+      >
+        <WhatToPlay />
+        {!fetching && <OutfitPicker />}
+        <FighterFacts id={picked} />
+      </Screen>
+    </>
   );
 }
 
@@ -60,19 +71,15 @@ function WhatToPlay() {
   const { host, settings, friend } = useUi((state) => state.online);
   const { online } = game;
   const picked = MODES.findIndex(({ mode }) => mode === settings.mode);
-  const { name, note } = MODES[picked];
+  const { note } = MODES[picked];
   const level = LEVELS[settings.level];
   if (!host) {
+    const against = settings.mode === "team" ? `the wooden men, on ${level.name}` : "each other";
     return (
-      <div className={s.decided}>
-        <h3>
-          Fight against {name.toLowerCase()}
-          {settings.mode === "team" && <span>{level.name}</span>}
-        </h3>
-        <p>
-          {note} {friend?.name || "Your friend"} opened the room, and can change this.
-        </p>
-      </div>
+      <p>
+        <b>You fight {against}.</b> {note} {friend?.name || "Your friend"} opened the room, and can
+        change this.
+      </p>
     );
   }
   return (

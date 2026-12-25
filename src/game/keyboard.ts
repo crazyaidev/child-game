@@ -9,14 +9,20 @@ const KEYS: Partial<Record<string, Action>> = {
   KeyW: "up",
   ArrowDown: "down",
   KeyS: "down",
-  KeyJ: "punch",
-  KeyZ: "punch",
-  KeyK: "kick",
-  KeyX: "kick",
-  KeyL: "block",
-  KeyC: "block",
+  KeyU: "lightPunch",
+  KeyI: "heavyPunch",
+  KeyJ: "lightKick",
+  KeyK: "heavyKick",
+  KeyL: "special",
+  KeyO: "throw",
   Space: "super",
-  KeyV: "super",
+  // the same for the left hand, with the right one on the arrows
+  KeyZ: "lightPunch",
+  KeyX: "heavyPunch",
+  KeyC: "lightKick",
+  KeyV: "heavyKick",
+  KeyF: "special",
+  KeyG: "throw",
 };
 
 export interface KeyHandlers {

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clamp, lerp } from "../math";
-import { vec } from "../scene/parts";
+import { throwAway, vec } from "../scene/parts";
 import type { Triple } from "../types";
 
 /** A rounded bar that cloth can't go through: both ends and its radius. */
@@ -120,6 +120,11 @@ export class Cloth {
   show(visible: boolean) {
     if (visible !== this.mesh.visible) this.fresh = true;
     this.mesh.visible = visible;
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    throwAway(this.mesh);
   }
 
   /** The fighter turned round, and he turns by mirroring. */

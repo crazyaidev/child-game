@@ -1,51 +1,67 @@
 import { CardDoors } from "./card-doors";
+import { scoreText } from "./cards";
+import { FIGHTERS } from "./data/fighters";
 import { FOES } from "./data/foes";
+import { toldApart } from "./data/outfits";
 import { FloorEffects } from "./effects/floor";
 import { LiveEffects } from "./effects/live-effects";
 import { YouMarker } from "./effects/marker";
 import { Particles } from "./effects/particles";
-import { MOVES } from "./data/moves";
+import { Spotlight } from "./effects/spotlight";
 import { Actor } from "./fighter/actor";
 import { ModelLibrary } from "./fighter/library";
+import { Gamepads } from "./gamepad";
 import { ShotsView } from "./gear/shots-view";
 import { listenToKeys } from "./keyboard";
-import { clamp, FRAME } from "./math";
+import { LAST_MASTER, nextMaster } from "./ladder";
+import { ARENA_EDGE, clamp, FRAME } from "./math";
 import { Online } from "./online/online";
 import { RobotRig } from "./robots/rig";
 import { RobotView } from "./robots/robot-view";
-import { celebrate } from "./rounds";
+import { celebrate, settleDuel } from "./rounds";
 import { creditsOf, loadSave, storeSave, type Save } from "./save";
-import { Crowd } from "./scene/crowd";
 import { FollowCamera } from "./scene/follow-camera";
 import { loadLettering } from "./scene/lettering";
-import { vec } from "./scene/parts";
-import { buildRoom } from "./scene/room";
+import { Scenery } from "./scene/scenery";
 import { Stage } from "./scene/stage";
 import { Shop } from "./shop";
+import { Showcase } from "./showcase";
 import { Controls, turnRound } from "./sim/input";
-import { APART, Match } from "./sim/match";
+import { APART, CARD_CLOSES, CARD_OPENS, Match, RESULT_STEPS } from "./sim/match";
 import { gearIn, type Hand, type Player } from "./sim/player";
 import { Random } from "./sim/random";
+import { Rival } from "./sim/rival";
 import { Sound } from "./sound";
-import type { Action, FighterId, GearId, LevelIndex, OutfitId, Tone } from "./types";
-import { INITIAL_UI, NOBODY, type Mood, type SideState, type UiStore } from "./ui-state";
+import type {
+  Action,
+  FighterId,
+  GearId,
+  LevelIndex,
+  MasterId,
+  OutfitId,
+  StageId,
+  Tone,
+} from "./types";
+import {
+  INITIAL_UI,
+  NOBODY,
+  type Contender,
+  type Goal,
+  type SideState,
+  type UiStore,
+} from "./ui-state";
 
-/** On an upright screen, a fighter and a robot can't be this far apart, in metres. */
-const APART_UPRIGHT = 1.3;
+/** On an upright screen, two can't be this far apart, in metres. */
+const APART_UPRIGHT = 1.7;
+/** Every fighter takes some sixty megabytes of pictures, so no more than this many stay in memory. */
+const MOST_FIGHTERS = 4;
 /** After this many steps in one go it gives up catching up. */
 const MOST_STEPS = 7;
 /** How long the card before a round stays, in milliseconds. */
 const CARD_STAYS = 1500;
 
-const MOODS: Partial<Record<string, Mood>> = {
-  ouch: "hurt",
-  dizzy: "hurt",
-  laugh: "laughing",
-  tired: "tired",
-};
-
 /**
- * Everything around a fight: the room, the camera, the sound, the menus and what you have saved. The fight itself is
+ * Everything around a fight: the place, the camera, the sound, the menus and what you have saved. The fight itself is
  * in `match`. It draws on a canvas in `container` and tells the interface what to show through `ui`. Make one with
  * `Game.start`, and call `dispose` when the page goes.
  */
@@ -55,20 +71,26 @@ export class Game {
   readonly sound = new Sound();
   readonly calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   readonly stage: Stage;
-  readonly crowd: Crowd;
+  readonly scenery: Scenery;
   readonly particles: Particles;
   readonly effects = new LiveEffects(this);
   readonly controls: Controls;
   readonly shop = new Shop(this);
+  readonly showcase = new Showcase(this);
   readonly online = new Online(this);
   readonly doors: CardDoors;
   readonly library: ModelLibrary;
   menuElement: HTMLElement | null = null;
+  bannersElement: HTMLElement | null = null;
 
   match: Match;
   /** Your place in the match. */
   you = 0;
-  /** -1 turns the mat round, so against a friend you always see yourself on the left. */
+  /** The master you are fighting, or the last one. */
+  duel: MasterId | null = null;
+  /** Presses the buttons for that master. */
+  private rival: Rival | null = null;
+  /** -1 turns everything round, so against a friend you always see yourself on the left. */
   mirror: 1 | -1 = 1;
   /** Everybody you see: you, and a friend when there is one. */
   actors: readonly [you: Actor, friend?: Actor];
@@ -79,14 +101,15 @@ export class Game {
   /** Seconds since the game began. */
   clock = 0;
 
-  /** The same two, on the mat or not. */
+  /** The same two, on the platform or not. */
   private readonly cast: [you: Actor, friend: Actor];
   private readonly robotViews: readonly RobotView[];
   private readonly shotsView: ShotsView;
-  private readonly room = buildRoom();
   private readonly camera: FollowCamera;
   private readonly floor: FloorEffects;
   private readonly marker: YouMarker;
+  readonly spot: Spotlight;
+  private readonly pads: Gamepads;
   private readonly stopping = new AbortController();
   private bannerTimer = 0;
   private calloutTimer = 0;
@@ -101,12 +124,12 @@ export class Game {
     readonly ui: UiStore,
   ) {
     const save = loadSave();
-    ui.set({ save, shownCredits: creditsOf(save) });
+    const thumbs = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    ui.set({ save, shownCredits: creditsOf(save), device: thumbs ? "touch" : "keys" });
 
     this.stage = new Stage(container);
     const { scene } = this.stage;
-    scene.add(this.room);
-    this.crowd = new Crowd(this.room, this.random);
+    this.scenery = new Scenery(this.stage);
     this.robotViews = FOES.map((foe) => new RobotView(new RobotRig(foe)));
     [this.robotView] = this.robotViews;
     scene.add(...this.robotViews.map(({ rig }) => rig.group));
@@ -122,9 +145,11 @@ export class Game {
     this.camera = new FollowCamera(this);
     this.floor = new FloorEffects(this);
     this.marker = new YouMarker(this);
+    this.spot = new Spotlight(this);
+    this.pads = new Gamepads(this.keys);
   }
 
-  /** Builds the room, loads the fighter and opens the start menu. Call `run` when that menu is on the page. */
+  /** Builds the first place, loads the fighter and opens the start menu. Call `run` when that menu is on the page. */
   static async start(container: HTMLElement, ui: UiStore, signal: AbortSignal) {
     ui.set(INITIAL_UI);
     await loadLettering();
@@ -138,16 +163,9 @@ export class Game {
   private async loadFirstFighter() {
     const [you] = this.actors;
     const onProgress = (progress: number) => this.ui.set({ progress });
-    let { fighter } = this.save;
-    try {
-      await you.load(fighter, this.library, onProgress);
-    } catch (error) {
-      if (this.stopping.signal.aborted || fighter === "kid") throw error;
-      fighter = "kid";
-      await you.load(fighter, this.library, onProgress);
-    }
+    const { fighter } = this.save;
+    await you.load(fighter, this.library, onProgress);
     this.become(fighter);
-    this.uploadWords();
     listenToKeys(this.keys, this.stopping.signal);
     this.online.watchPage(this.stopping.signal);
     this.showTitle();
@@ -167,7 +185,7 @@ export class Game {
     this.stage.dispose();
   }
 
-  /* ---------------- who is on the mat ---------------- */
+  /* ---------------- who is there ---------------- */
 
   get phase() {
     return this.match.phase;
@@ -189,11 +207,6 @@ export class Game {
     return this.player.fighter;
   }
 
-  /** How much more height the camera leaves for the tallest of them. */
-  get headroom() {
-    return Math.max(...this.match.players.map(({ fighter }) => fighter.headroom));
-  }
-
   private matchAlone(fighter: FighterId) {
     const { level } = this.save;
     const { random, effects, calm } = this;
@@ -205,21 +218,42 @@ export class Game {
     this.player.fighterId = id;
     this.player.hand = "bare";
     this.actors[0].enter(id, this.save.kit[id].wears);
-    this.fitRoom();
+    this.goTo(FIGHTERS[id].home);
   }
 
-  /** Downloads a fighter, and gets him ready for you or for your friend. */
-  prepare(id: FighterId, who: "you" | "friend", onProgress?: (percent: number) => void) {
-    return this.cast[who === "you" ? 0 : 1].load(id, this.library, onProgress);
+  /** Downloads a fighter, and gets him ready for you or for whoever you meet. */
+  async prepare(id: FighterId, who: "you" | "friend", onProgress?: (percent: number) => void) {
+    await this.cast[who === "you" ? 0 : 1].load(id, this.library, onProgress);
+    this.forgetOthers(id);
   }
+
+  /** Whoever hasn't been looked at for the longest time leaves the memory, unless he is still needed. */
+  private forgetOthers(id: FighterId) {
+    this.recent = [id, ...this.recent.filter((other) => other !== id)];
+    const needed = [
+      this.save.fighter,
+      this.duel,
+      this.online.friend?.fighter,
+      ...this.actors.map((actor) => actor!.view?.model.id),
+    ];
+    for (const old of this.recent.slice(MOST_FIGHTERS)) {
+      if (needed.includes(old)) continue;
+      for (const actor of this.cast) actor.forget(old);
+      this.library.forget(old);
+      this.recent = this.recent.filter((other) => other !== old);
+    }
+  }
+  /** Who has been looked at, the last one first. */
+  private recent: FighterId[] = [];
 
   /**
-   * Puts the players of a match on the mat. Their fighters have to be ready.
+   * Puts the players of a match on the platform. Their fighters have to be ready.
    *
    * @param you your place in it
    * @param outfits what each of them wears
+   * @param place where they meet
    */
-  enter(match: Match, you: number, outfits: readonly OutfitId[]) {
+  enter(match: Match, you: number, outfits: readonly OutfitId[], place: StageId) {
     const [first, second] = this.cast;
     this.match = match;
     this.you = you;
@@ -233,59 +267,99 @@ export class Game {
       // in a team they stand side by side
       actor.depth = match.mode === "team" ? (actor === first ? 0.07 : -0.13) : 0;
     }
-    this.fitRoom();
+    this.goTo(place);
+    this.spot.prepare();
     this.showRobot(match.robot && match.round);
   }
 
   /** Starts an online match, behind the card that covers it. */
   beginShared(match: Match, you: number, outfits: readonly OutfitId[]) {
+    this.duel = this.rival = null;
+    const [host] = match.players;
+    this.beginMatch(match, you, outfits, match.mode === "team" ? "hall" : host.fighter.home);
+  }
+
+  private beginMatch(match: Match, you: number, outfits: readonly OutfitId[], place: StageId) {
     this.paused = false;
     this.behind = 0;
     this.hush();
     this.controls.letGo();
-    this.enter(match, you, outfits);
+    this.enter(match, you, outfits, place);
     for (const actor of this.actors) actor!.gear.putAway();
     this.ui.set({ menu: null, inRound: true });
   }
 
-  /** You and the first robot again, with your friend gone. */
+  /** You and somebody else, opposite each other, while you choose. Both have to be ready. */
+  standOpposite(
+    fighters: readonly [FighterId, FighterId],
+    you: number,
+    outfits: readonly OutfitId[],
+    place: StageId,
+  ) {
+    const { random, effects, calm } = this;
+    const match = new Match({ mode: "versus", fighters, level: 1, random, effects, calm });
+    match.setUp(0, [["bare"], ["bare"]]);
+    match.setPhase("title");
+    this.rival = null;
+    this.hush();
+    this.enter(match, you, outfits, place);
+    this.ui.set({ inRound: false });
+  }
+
+  /** Only you again. */
   enterAlone() {
     const { fighter, kit } = this.save;
-    this.enter(this.matchAlone(fighter), 0, [kit[fighter].wears]);
+    this.duel = this.rival = null;
+    this.enter(this.matchAlone(fighter), 0, [kit[fighter].wears], FIGHTERS[fighter].home);
   }
 
-  /** The room is a little smaller around a grown man, so he doesn't look like a giant in it. */
-  private fitRoom() {
-    const { players } = this.match;
-    this.room.scale.setScalar(Math.min(...players.map(({ fighter }) => fighter.roomScale)));
-    const who = players.map(({ fighter }) => fighter.description).join(" and ");
-    const label = `The playroom, with ${who} on a play mat`;
-    this.stage.canvas.setAttribute("aria-label", label);
+  /** Changes the place, and what is said about it to people who can't see it. */
+  private goTo(place: StageId) {
+    this.scenery.show(place);
+    this.particles.dustTint = this.scenery.place!.dust;
+    const who = this.match.players.map(({ fighter }) => fighter.name).join(" and ");
+    this.stage.canvas.setAttribute("aria-label", `${this.scenery.place!.says}, with ${who}`);
   }
 
-  /** The other fighter is loaded the first time he is chosen. */
-  async pickFighter(id: FighterId) {
-    const busy = this.ui.get().fetching;
-    if (id === this.save.fighter || (busy && !("failed" in busy))) return;
-    if (!this.cast[0].has(id)) {
-      const onProgress = (percent: number) => this.ui.set({ fetching: { fighter: id, percent } });
-      onProgress(0);
-      try {
-        await this.prepare(id, "you", onProgress);
-      } catch (error) {
-        if (this.stopping.signal.aborted) return;
+  /** Whom you want to be. He may still be on his way. */
+  private wanted: FighterId | null = null;
+
+  /** Gets somebody ready who has just been picked. Returns false if he didn't arrive, or nobody wants him any more. */
+  private async bring(id: FighterId, who: "you" | "friend") {
+    const { ui } = this;
+    const { signal } = this.stopping;
+    this.wanted = id;
+    const tell = (state: { percent: number } | { failed: true }) => {
+      if (this.wanted === id) ui.set({ fetching: { fighter: id, ...state } });
+    };
+    ui.set({ fetching: null });
+    try {
+      await this.prepare(id, who, (percent) => tell({ percent }));
+    } catch (error) {
+      if (!signal.aborted) {
         console.error(error);
-        this.ui.set({ fetching: { fighter: id, failed: true } });
-        return;
+        tell({ failed: true });
       }
+      return false;
     }
-    this.ui.set({ fetching: null });
-    if (this.phase !== "title") return;
+    if (this.wanted !== id || signal.aborted) return false;
+    ui.set({ fetching: null });
+    return true;
+  }
+
+  /** Turns you into somebody else as soon as he is here, unless you have changed your mind by then. */
+  async pickFighter(id: FighterId) {
+    if (!(await this.bring(id, "you"))) return;
+    if (!["title", "select", "shop"].includes(this.phase) || id === this.save.fighter) return;
     this.keep({ ...this.save, fighter: id });
     if (this.online.together) return;
     this.become(id);
-    this.setUpRound(0);
-    this.ui.set({ inRound: false });
+    if (this.phase === "shop") {
+      this.shop.serve();
+      return;
+    }
+    this.standAlone();
+    this.showcase.begin();
   }
 
   dress(outfit: OutfitId) {
@@ -322,7 +396,7 @@ export class Game {
     this.say("", 0);
   }
 
-  /** You and a robot on your marks. `trying` is gear you don't have to own, to try it out. */
+  /** You and a wooden man on your marks. `trying` is gear you don't have to own, to try it out. */
   setUpRound(round: number, options: { practice?: boolean; trying?: GearId } = {}) {
     const { match } = this;
     const bag: Hand[] = ["bare", ...this.save.kit[this.fighterId].carries];
@@ -334,7 +408,7 @@ export class Game {
     this.ui.set({ inRound: true });
   }
 
-  /** The robot of a round, or none. */
+  /** The wooden man of a round, or none. */
   private showRobot(round: number | null) {
     for (const view of this.robotViews) view.show(false);
     this.robotView = this.robotViews[round ?? 0];
@@ -342,25 +416,118 @@ export class Game {
     return this.robotView;
   }
 
+  /** Nobody but you, in the middle, with nothing in your hands. */
+  standAlone() {
+    const { match } = this;
+    match.setUp(0, [["bare"]]);
+    this.player.hand = "bare";
+    this.player.reset(0);
+    this.player.power = 0;
+    match.robot!.stopAndWait(ARENA_EDGE);
+    this.showRobot(null);
+    this.hush();
+    this.controls.letGo();
+    this.actors[0].gear.putAway();
+    this.ui.set({ inRound: false });
+  }
+
   showTitle = () => {
     this.online.leave();
     this.shop.forgetWhereFrom();
-    this.paused = false;
-    this.match.setPhase("title");
-    this.wearOwnClothes();
-    this.setUpRound(0);
-    this.ui.set({ menu: { kind: "title" }, inRound: false });
+    this.alone("title");
+    this.ui.set({ menu: { kind: "title" } });
   };
 
-  /** Starts a round. The first one also starts a new run over all three robots. */
+  /** Back from whatever match there was, to you by yourself. */
+  private alone(phase: "title" | "select") {
+    if (this.match.mode !== "solo") this.enterAlone();
+    this.paused = false;
+    this.wanted = null;
+    this.ui.set({ fetching: null });
+    this.match.setPhase(phase);
+    this.wearOwnClothes();
+    this.goTo(this.fighter.home);
+    this.standAlone();
+  }
+
+  /** Choose a fighter, who shows what he can do meanwhile. */
+  chooseFor = (goal: Goal) => {
+    this.alone("select");
+    this.ui.set({ menu: { kind: "select", goal } });
+    this.showcase.begin();
+  };
+
+  /** The fighter is chosen. */
+  goOn = (goal: Goal) => {
+    if (goal === "masters") this.openLadder();
+    else if (goal === "men") void this.fight(0);
+    else this.train();
+  };
+
+  /* ---------------- the eight masters ---------------- */
+
+  openLadder = (master?: MasterId) => {
+    this.paused = false;
+    void this.pickMaster(master ?? nextMaster(this.save) ?? LAST_MASTER);
+  };
+
+  /** Has a look at a master, before you challenge him. */
+  pickMaster = async (master: MasterId) => {
+    const { fighter, kit } = this.save;
+    this.ui.set({ menu: { kind: "ladder", picked: master }, inRound: false });
+    if (!(await this.bring(master, "friend"))) return;
+    if (this.ui.get().menu?.kind !== "ladder") return;
+    const { home } = FIGHTERS[master];
+    this.standOpposite([fighter, master], 0, toldApart(kit[fighter].wears, master), home);
+  };
+
+  /** A match against a master: whoever wins two rounds. */
+  challenge = async (master: MasterId) => {
+    if (this.doors.showing) return;
+    const { save, random, effects, calm } = this;
+    const { fighter, kit, level } = save;
+    const outfits = toldApart(kit[fighter].wears, master);
+    const [left, right] = [fighter, master].map((id, i): Contender => ({
+      name: FIGHTERS[id].name,
+      looks: outfits[i],
+    }));
+    const closed = this.doors.close({ left, right, text: "Win two rounds" });
+    const [, arrived] = await Promise.all([closed, this.bring(master, "friend")]);
+    if (this.stopping.signal.aborted) return;
+    if (!arrived) {
+      this.doors.open();
+      return;
+    }
+    const match = new Match({
+      mode: "versus",
+      fighters: [fighter, master],
+      level,
+      random,
+      effects,
+      calm,
+    });
+    match.begin([["bare"], ["bare"]]);
+    this.beginMatch(match, 0, outfits, FIGHTERS[master].home);
+    this.duel = master;
+    // the last one is a class of his own
+    const plays = master === LAST_MASTER ? Math.min(level + 1, 3) : level;
+    this.rival = new Rival(match, 1, plays as LevelIndex);
+  };
+
+  /* ---------------- the wooden men ---------------- */
+
+  /** Starts a round. The first one also starts a new run over all three wooden men. */
   fight = async (round: number) => {
     if (this.doors.showing) return;
     const { name, kind } = FOES[round];
     const you = { name: this.fighter.name, looks: this.save.kit[this.fighterId].wears };
-    const text = `Fight ${round + 1} of ${FOES.length}`;
+    const text = `Wooden man ${round + 1} of ${FOES.length}`;
     await this.doors.close({ left: you, right: { name, looks: kind }, text });
+    if (this.match.mode !== "solo") this.enterAlone();
     const { match, player } = this;
-    if (round === 0) match.steps = player.honey = player.bestCombo = 0;
+    this.wearOwnClothes();
+    this.goTo("hall");
+    if (round === 0) match.steps = player.power = player.bestCombo = 0;
     this.setUpRound(round);
     this.ui.set({ menu: null });
     match.setPhase("intro");
@@ -372,32 +539,42 @@ export class Game {
 
   /** Anybody who has seen the card can go on. */
   skipCard = () => {
-    if (!this.holding) return;
-    window.clearTimeout(this.holding);
-    this.holding = 0;
-    this.doors.open();
+    const { match } = this;
+    if (this.holding) {
+      window.clearTimeout(this.holding);
+      this.holding = 0;
+      this.doors.open();
+    } else if (this.duel && match.phase === "intro" && match.phaseFrame < -CARD_OPENS) {
+      match.phaseFrame = -CARD_OPENS;
+    }
   };
 
-  /** The same robot again, without the bow. */
+  /** The same one again. */
   tryAgain = () => {
+    if (this.duel) {
+      void this.challenge(this.duel);
+      return;
+    }
     this.paused = false;
     this.setUpRound(this.match.round);
     this.ui.set({ menu: null });
     this.match.setPhase("intro", 40);
   };
 
-  /** Practice against a robot who only stands there. */
+  /** Practice against a wooden man who only stands there. */
   train = (trying?: GearId) => {
-    const { match } = this;
     this.fromShop = this.phase === "shop";
+    if (this.match.mode !== "solo") this.enterAlone();
+    const { match } = this;
     this.shop.stopShowing();
     this.wearOwnClothes();
+    this.goTo("hall");
     match.steps = 0;
     this.setUpRound(0, { practice: true, trying });
-    this.player.honey = 100;
+    this.player.power = 100;
     this.ui.set({ menu: null });
     match.setPhase("fight");
-    this.announce(gearIn(trying ?? "bare")?.name ?? "Try your moves", "go", 70);
+    this.announce(gearIn(trying ?? "bare")?.name ?? "Training", "go", 70);
   };
   private fromShop = false;
 
@@ -405,22 +582,35 @@ export class Game {
     if (paused === this.paused || !["fight", "intro"].includes(this.phase)) return;
     this.paused = paused;
     if (paused) this.controls.letGo();
-    const { practice, mode } = this.match;
-    const kind = practice ? "practice" : mode === "solo" ? "fight" : "online";
-    this.ui.set({ menu: paused ? { kind: "paused", during: kind } : null });
+    this.ui.set({ menu: paused ? { kind: "paused", during: this.goal } : null });
     this.online.tellFriend();
   };
+
+  /** What is being played. */
+  private get goal(): Goal | "online" {
+    if (this.duel) return "masters";
+    if (this.match.practice) return "training";
+    return this.match.mode === "solo" ? "men" : "online";
+  }
 
   /** From the pause menu: back to where you came from. */
   quit = () => {
     this.paused = false;
-    if (this.match.practice && this.fromShop) this.shop.open();
-    else this.showTitle();
+    const { goal } = this;
+    if (goal === "masters") this.openLadder(this.duel!);
+    else if (goal === "training" && this.fromShop) this.shop.open();
+    else if (goal === "online") this.showTitle();
+    else this.chooseFor(goal);
   };
 
   /** Tells the camera which menu to keep clear of. */
   watchMenu(element: HTMLElement | null) {
     this.menuElement = element;
+  }
+
+  /** The same for the row of banners along the top. */
+  watchBanners(element: HTMLElement | null) {
+    this.bannersElement = element;
   }
 
   /* ---------------- words on screen ---------------- */
@@ -438,14 +628,23 @@ export class Game {
     this.calloutTimer = steps;
   }
 
+  /** Somebody begins a super move. */
+  spotlight(player: number, name: string) {
+    this.spot.turnTo(player);
+    this.announce(name, "super", 70);
+  }
+
   /* ---------------- controls ---------------- */
 
   private get playing() {
-    return !this.paused && !this.holding && (this.phase === "intro" || this.phase === "fight");
+    if (this.paused || this.holding || this.doors.closed) return false;
+    return this.phase === "intro" || this.phase === "fight";
   }
 
   press = (action: Action, source: string) => {
     this.sound.wake();
+    const device = source === "touch" ? "touch" : source.startsWith("pad") ? "pad" : "keys";
+    this.ui.set({ device });
     this.controls.press(action, source);
   };
 
@@ -477,14 +676,13 @@ export class Game {
     escape: () => {
       if (this.doors.showing) this.skipCard();
       else if (this.phase === "shop") this.shop.leave();
-      else if (this.phase === "title") this.showTitle();
+      else if (this.phase === "title" || this.phase === "select") this.showTitle();
       else this.pause(!this.paused);
     },
     skip: this.skipCard,
     leave: (hidden: boolean) => {
-      const { practice, mode } = this.match;
       // two windows next to each other are a fine way to play
-      const stops = hidden || (!practice && mode === "solo");
+      const stops = hidden || !this.online.shared;
       if (this.phase === "fight" && stops) this.pause();
       else this.controls.letGo();
       this.online.tellFriend();
@@ -502,10 +700,11 @@ export class Game {
   private loop = (now: number) => {
     const seconds = Math.min(0.1, (now - this.lastTime) / 1000);
     this.lastTime = now;
+    this.pads.look(now);
     const steps = this.paused || this.holding ? 0 : this.catchUp(seconds);
     this.online.afterSteps(steps);
     this.draw(this.paused ? 0 : seconds, seconds);
-    this.sound.playMusic();
+    this.sound.playMusic(this.phase === "fight" || this.phase === "intro");
     this.stage.adaptTo(seconds);
   };
 
@@ -532,7 +731,7 @@ export class Game {
     this.particles.step();
     if (this.bannerTimer > 0 && --this.bannerTimer === 0) this.announce("");
     if (this.calloutTimer > 0 && --this.calloutTimer === 0) this.ui.set({ callout: "" });
-    this.crowd.step();
+    this.spot.step();
     if (this.shake > 0) this.shake *= 0.86;
     if (online.shared) {
       const bits = controls.take();
@@ -540,9 +739,31 @@ export class Game {
       return;
     }
     match.apart = this.stage.camera.aspect < 0.75 ? APART_UPRIGHT : APART;
-    if (!match.step([controls.take()])) return;
+    const bits = [controls.take()];
+    if (this.rival) bits.push(this.rival.next());
+    if (!match.step(bits)) return;
     if (match.phase === "shop") this.shop.step();
+    else if (match.phase === "select") this.showcase.step();
+    if (this.duel) this.followDuel();
     celebrate(this, match);
+  }
+
+  /** The card opens before the first round, and the last one is followed by a menu. */
+  private followDuel() {
+    const { phase, phaseFrame, champion, round, wins } = this.match;
+    if (phase === "intro" && phaseFrame >= -CARD_OPENS) this.doors.open();
+    if (phase === "point" && phaseFrame === RESULT_STEPS - CARD_CLOSES && champion === null) {
+      const [left, right] = this.actors.map((actor): Contender => ({
+        name: actor!.player.fighter.name,
+        looks: actor!.outfit,
+      }));
+      const text = scoreText(round + 1, wins[0], wins[1], right.name);
+      void this.doors.close({ left, right, text });
+    }
+    if (phase === "over" && this.rival) {
+      this.rival = null;
+      settleDuel(this, this.duel!);
+    }
   }
 
   /** An online match has gone back a few steps. Whoever stands somewhere else now glides there. */
@@ -553,12 +774,12 @@ export class Game {
     }
   }
 
-  /** After every step, the robot's body follows what he is doing. */
+  /** After every step, the wooden man's body follows what he is doing. */
   poseRobot() {
     const { robot, round, phaseFrame } = this.match;
     if (!robot) return;
-    // against two friends, the next robot comes without going back to a menu
-    if (this.robotView.foe !== robot.foe) this.showRobot(round).reset();
+    // against two friends, the next one comes without going back to a menu
+    if (this.robotView.foe.kind !== robot.foe.kind) this.showRobot(round).reset();
     this.robotView.follow(robot, phaseFrame * FRAME);
   }
 
@@ -573,59 +794,38 @@ export class Game {
     const { alpha, match, floor, mirror } = this;
     for (const actor of this.actors) actor!.update(seconds, alpha);
     this.shotsView.update(alpha);
-    this.sprinkleStars();
+    this.glow();
     for (const actor of this.cast) if (actor.view) floor.under(actor);
     if (match.robot) this.robotView.draw(match.robot, alpha, mirror);
     floor.underRobot();
-    this.puffSmoke();
     floor.drawWave();
     this.marker.draw();
-    this.crowd.draw(this.clock);
+    this.spot.draw();
+    this.scenery.draw(this.clock, seconds, this.calm);
     this.camera.update(realSeconds);
     this.report();
     this.rollCredits();
     this.stage.render();
   }
 
-  /** Stars fly round somebody during his super move. */
-  private sprinkleStars() {
+  /** Sparks of their own colour rise round somebody during a super move. */
+  private glow() {
     const { match, particles, random, mirror } = this;
     if (match.hitStop > 0) return;
     for (const player of match.players) {
-      if (player.state !== "attack" || !player.move!.super) continue;
-      if (player.frame <= 14 || player.frame >= 62 || random.next() >= 0.6) continue;
-      particles.emit(particles.pictures.star, {
+      if (player.state !== "attack" || player.move!.rank < 4) continue;
+      if (player.frame > player.move!.active[1] || random.next() >= 0.7) continue;
+      particles.emit(particles.pictures.ember, {
         x: (player.x + (random.next() - 0.5) * 0.7) * mirror,
-        y: 0.15 + random.next() * 0.6,
-        z: 0.1 + random.next() * 0.25,
-        vy: 0.5,
-        from: 0.07,
-        to: 0.02,
-        life: 18,
-        spin: 6,
+        y: player.y + random.next() * 0.5,
+        z: -0.25 + random.next() * 0.5,
+        vy: 0.5 + random.next() * 0.6,
+        from: 0.035,
+        to: 0.006,
+        life: 26,
+        tint: player.fighter.dye,
       });
     }
-  }
-
-  /** Big Clunk's chimney smokes, and more so when he is angry. */
-  private puffSmoke() {
-    const { match, robotView, particles, mirror } = this;
-    const { chimney, group, body } = robotView.rig;
-    const { robot } = match;
-    if (!robot || !chimney || !group.visible || this.paused || robot.hp <= 0) return;
-    if (Math.random() >= (robot.angry ? 0.16 : 0.05)) return;
-    spot.copy(chimney).applyMatrix4(body.matrixWorld);
-    particles.emit(particles.pictures.cloud, {
-      x: spot.x,
-      y: spot.y,
-      z: spot.z,
-      vy: 0.3,
-      vx: -0.05 * robot.facing * mirror,
-      from: 0.04,
-      to: 0.13,
-      life: 36,
-      tint: robot.angry ? "#ffd9c9" : "#ffffff",
-    });
   }
 
   /** Tells the interface how the round is going. */
@@ -634,18 +834,26 @@ export class Game {
     const before = ui.get();
     if (!before.inRound) return;
     const { robot, mode } = match;
-    const [you, friend] = actors;
-    const friendSide = friend && this.sideOf(friend, online.friendName);
+    const [you, other] = actors;
+    const { shared } = online;
+    const otherSide = other && this.sideOf(other, shared ? online.friendName : undefined);
+    const { save } = before;
     ui.set({
-      you: same(before.you, this.sideOf(you, "You")),
-      partner: friendSide && robot ? same(before.partner ?? friendSide, friendSide) : null,
+      you: same(before.you, this.sideOf(you, shared ? save.name.trim() || "You" : undefined)),
+      partner: otherSide && robot ? same(before.partner ?? otherSide, otherSide) : null,
       foe: robot
-        ? same(before.foe, { ...NOBODY, name: robot.foe.name, hp: robot.hp / robot.maxHp })
-        : same(before.foe, friendSide ?? NOBODY),
-      foeFace: robot ? `${robot.foe.kind} ${this.robotView.rig.face.shown}` : "",
+        ? same(before.foe, {
+            ...NOBODY,
+            name: robot.foe.name,
+            short: robot.foe.name.replace("The ", ""),
+            hp: robot.hp / robot.maxHp,
+            looks: robot.foe.kind,
+          })
+        : same(before.foe, otherSide ?? NOBODY),
       roundLabel: roundLabel(match),
       mode,
-      clock: Math.ceil(match.timeLeft / 60),
+      padded: match.padded,
+      clock: match.clock,
       combo: player.combo,
       bag: same(before.bag, player.bag),
       hand: player.wanted ?? player.hand,
@@ -653,13 +861,15 @@ export class Game {
     });
   }
 
-  private sideOf({ player, view, outfit }: Actor, name: string): SideState {
+  private sideOf({ player, outfit }: Actor, called?: string): SideState {
+    const { name, short } = player.fighter;
     return {
-      name,
+      name: called ?? name,
+      short: called ?? short,
       hp: player.hp / 100,
-      honey: Math.round(player.honey),
-      outfit,
-      mood: MOODS[view.look] ?? "calm",
+      power: Math.round(player.power),
+      looks: outfit,
+      dye: player.fighter.dye,
       wins: this.match.wins[player.index],
       backIn: Math.ceil(player.backIn / 60),
     };
@@ -676,29 +886,11 @@ export class Game {
     this.ui.set({ shownCredits: next });
     if (gap > 0 && this.match.phaseFrame % 5 === 0) this.sound.play("tick");
   }
-
-  /** The robot's face, for the corner of the screen. */
-  paintFoeFace(canvas: HTMLCanvasElement) {
-    const { width, height } = canvas;
-    const g = canvas.getContext("2d")!;
-    const face = this.robotView.rig.face.canvas;
-    g.clearRect(0, 0, width, height);
-    g.drawImage(face, width * 0.1, height * 0.24, width * 0.8, height * 0.52);
-  }
-
-  /** Sends the comic words to the graphics card now, so the first hit doesn't stutter. */
-  private uploadWords() {
-    const words = new Set(["POW!", "BOP!", "WHAM!", "BONK!", "POP!", "FOOMP!"]);
-    for (const { word } of Object.values(MOVES)) if (typeof word === "string") words.add(word);
-    for (const word of words) this.stage.renderer.initTexture(this.particles.word(word));
-  }
 }
 
-const spot = vec();
-
 function roundLabel({ mode, practice, round }: Match) {
-  if (practice) return "Practice";
-  return mode === "versus" ? `Round ${round + 1}` : `Fight ${round + 1} of ${FOES.length}`;
+  if (practice) return "Training";
+  return mode === "versus" ? `Round ${round + 1}` : `${round + 1} of ${FOES.length}`;
 }
 
 /** Keeps the old object when nothing in it has changed, so the interface doesn't draw it again. */

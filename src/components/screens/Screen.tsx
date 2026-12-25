@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { Panel, type PanelSize } from "../foam/Panel";
+import { Scroll, type ScrollSize } from "../cloth/Scroll";
 import { useClick } from "../game-context";
 import { Button, IconButton } from "../ui/Button";
 import type { IconName } from "../ui/icons";
@@ -21,11 +21,13 @@ interface ScreenProps {
   onBack?: () => void;
   /** The first one is the obvious one: Enter picks it, and it stands out unless you are waiting for something. */
   actions?: readonly ScreenAction[];
-  size?: PanelSize;
+  size?: ScrollSize;
   /** What is going on, right above the buttons. */
   status?: ReactNode;
   /** Your credits don't matter everywhere. */
   purse?: boolean;
+  /** Something to look at instead of the title, which is still read out. */
+  head?: ReactNode;
   /** Stays in place above the part that scrolls. */
   bar?: ReactNode;
   /** Scrolls back to the top when this changes. */
@@ -35,7 +37,7 @@ interface ScreenProps {
 
 /** A menu with a heading above and buttons below. What is between them scrolls. */
 export function Screen(props: ScreenProps) {
-  const { title, text, onBack, actions = [], size, purse = true, bar, page, status } = props;
+  const { title, text, onBack, actions = [], size, purse = true, head, bar, page, status } = props;
   const click = useClick();
   const select = ({ onSelect, disabled }: ScreenAction) => (disabled ? onSelect : click(onSelect));
   // pressing it twice shouldn't take back what you have just said
@@ -53,13 +55,15 @@ export function Screen(props: ScreenProps) {
   }, [actions.length]);
 
   return (
-    <Panel label={title} size={size}>
-      <header className={s.head}>
-        {onBack && <IconButton icon="back" label="Back" onClick={click(onBack)} />}
-        <h2>{title}</h2>
-        {purse && <Purse />}
-      </header>
-      {bar}
+    <Scroll label={title} size={size}>
+      {head ?? (
+        <header className={s.head}>
+          {onBack && <IconButton icon="back" label="Back" onClick={click(onBack)} />}
+          <h2>{title}</h2>
+          {purse && <Purse />}
+        </header>
+      )}
+      {bar && <div className={s.bar}>{bar}</div>}
       <div className={s.page} key={page}>
         {text && <p className={s.text}>{text}</p>}
         {props.children}
@@ -85,6 +89,6 @@ export function Screen(props: ScreenProps) {
           ))}
         </footer>
       )}
-    </Panel>
+    </Scroll>
   );
 }

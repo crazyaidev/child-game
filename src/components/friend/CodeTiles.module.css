@@ -1,0 +1,19 @@
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.tiles b {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 0.92;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  font-size: clamp(30px, 3.4vw, 42px);
+  font-stretch: 112%;
+  font-weight: 820;
+  line-height: 1;
+}
+.tiles .filled {
+  background: var(--ink);
+  color: var(--mist);
+}

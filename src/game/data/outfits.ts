@@ -1,4 +1,4 @@
-import type { FighterId, OutfitId } from "../types";
+import type { FighterId, MasterId, MasterOutfitId, OutfitId, Triple } from "../types";
 
 /** The materials whose colours an outfit can change. */
 export type DyedMaterial =
@@ -13,14 +13,92 @@ export interface Outfit {
   price: number;
   about: string;
   dye?: Partial<Record<DyedMaterial, Dye>>;
+  /** The whole outfit in another dye: turns its hue by so many degrees, then more or less colour, and light. */
+  redye?: Triple;
   /** Makes a material shinier: multiplies its roughness. */
   gloss?: Partial<Record<DyedMaterial, number>>;
   /** How far a hat presses his curls towards his head. */
   hatPress?: number;
 }
 
+/** What a second set of clothes costs for a master. */
+const SECOND_DYE = 200;
+
+const ROBES: Record<
+  MasterId,
+  readonly [own: string, about: string, second: string, aboutSecond: string, redye: Triple]
+> = {
+  zhang: [
+    "Mountain robe",
+    "Hemp, washed by forty winters on Mount Wudang.",
+    "Walnut robe",
+    "Dyed with walnut shells, for the months when the leaves fall.",
+    [172, 0.95, 0.92],
+  ],
+  yim: [
+    "Plum jacket",
+    "Closes at the side, with white cuffs that show every punch.",
+    "Indigo jacket",
+    "The same cut in indigo, from her father’s cloth.",
+    [246, 1.05, 1],
+  ],
+  wusong: [
+    "Madder tunic",
+    "Dark red, with a sash in the stripes of a certain tiger.",
+    "Night tunic",
+    "Deep blue. The tiger stripes are still there.",
+    [205, 0.9, 0.95],
+  ],
+  yanqing: [
+    "Sleeveless teal",
+    "Short sleeves, so that nobody can hold on to them and everybody sees the tattoos.",
+    "Sleeveless rust",
+    "Rust red, for a contest at sunset.",
+    [-158, 1, 0.95],
+  ],
+  hung: [
+    "Indigo jacket",
+    "Plain work clothes, a black wrap and eight brass rings.",
+    "Madder jacket",
+    "The same in dark red, for feast days.",
+    [146, 1, 0.92],
+  ],
+  fong: [
+    "White and red",
+    "Light cotton that doesn’t slow him down.",
+    "White and blue",
+    "Light cotton with blue seams.",
+    [208, 0.95, 0.98],
+  ],
+  fang: [
+    "White crane",
+    "White silk with black edges, like the wings of a crane.",
+    "Night crane",
+    "Slate silk. Only the sleeves give her away in the dark.",
+    [200, 0.9, 0.34],
+  ],
+  wanglang: [
+    "Green mantis",
+    "The colour of the grass he waits in.",
+    "Autumn mantis",
+    "The colour of the same grass in October.",
+    [-62, 1, 1.02],
+  ],
+};
+
+const robes = Object.fromEntries(
+  (Object.keys(ROBES) as MasterId[]).flatMap((owner) => {
+    const [own, about, second, aboutSecond, redye] = ROBES[owner];
+    return [
+      [owner, { owner, name: own, price: 0, about }],
+      [`${owner}2`, { owner, name: second, price: SECOND_DYE, about: aboutSecond, redye }],
+    ];
+  }),
+) as Record<MasterOutfitId, Outfit>;
+
 /** Outfits only change how a fighter looks, never how he fights. */
 export const OUTFITS: Record<OutfitId, Outfit> = {
+  ...robes,
   bear: {
     owner: "kid",
     name: "Bear hoodie",
@@ -120,7 +198,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
     owner: "grownup",
     name: "Builder",
     price: 220,
-    about: "Hard hat, bright vest and a full tool belt. Safety first, robots second.",
+    about: "Hard hat, bright vest and a full tool belt. Safety first.",
     hatPress: 0.15,
     dye: {
       Shirt: [2, "#ff6f1a", "#31353f", "#e9edf2", "#f7d21e"],
@@ -146,7 +224,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
     owner: "grownup",
     name: "Captain Overtime",
     price: 400,
-    about: "Cape, gauntlets and a bolt on the chest. Saves the day after five.",
+    about: "Cape, gauntlets and a bolt on the chest.",
     dye: {
       Shirt: [4, "#1f6f8f", "#ffc23d", "#17465f"],
       Arms: [2, "#1f6f8f", "#ffc23d", "#ffe9a8"],
@@ -182,3 +260,10 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 };
 
 export const OUTFIT_IDS = Object.keys(OUTFITS) as OutfitId[];
+
+/** When two of them would look the same, the second one puts something else on. */
+export function toldApart(first: OutfitId, second: OutfitId): readonly [OutfitId, OutfitId] {
+  if (first !== second) return [first, second];
+  const { owner } = OUTFITS[second];
+  return [first, OUTFIT_IDS.find((id) => id !== second && OUTFITS[id].owner === owner)!];
+}

@@ -1,15 +1,20 @@
 import * as THREE from "three";
-import { FIGHTERS } from "../data/fighters";
+import { FIGHTERS, isMaster } from "../data/fighters";
 import { OUTFITS, type DyedMaterial } from "../data/outfits";
+import { throwAway } from "../scene/parts";
 import type { Facing, FighterId, OutfitId } from "../types";
-import { DyedSurface, SquashableHair } from "./dye";
+import { DyedSurface, RedyedSurface, SquashableHair } from "./dye";
 import { makeGrownupOutfits } from "./grownup";
 import { makeKidOutfits } from "./kid";
 import { materialOf, Tailor, type Bones, type OutfitParts, type Wearer } from "./tailor";
 
-/** Every outfit of one fighter, made to measure when his model has loaded. */
+/** The materials that change when a master puts on the second dye. */
+const CLOTH = ["Robe", "Trousers", "Headwear", "Shoes"];
+
+/** Every outfit of one fighter, made to measure when the model has loaded. */
 export class Wardrobe {
-  private readonly parts: Partial<Record<OutfitId, OutfitParts>>;
+  private readonly parts: Partial<Record<OutfitId, OutfitParts>> = {};
+  private readonly redyed: RedyedSurface[] = [];
   private readonly dyed = new Map<DyedMaterial, DyedSurface>();
   private readonly hair?: SquashableHair;
   /** The teddy badge on the kid's own hoodie. */
@@ -24,6 +29,11 @@ export class Wardrobe {
     bones: Bones,
     wearer: Wearer,
   ) {
+    if (isMaster(fighter)) {
+      const cloth = new Set(meshes.map(materialOf).filter(({ name }) => CLOTH.includes(name)));
+      this.redyed = [...cloth].map((material) => new RedyedSurface(material));
+      return;
+    }
     const tailor = new Tailor(scene, fighter, meshes, bones, wearer);
     if (fighter === "grownup") makeGrownupOutfits(tailor);
     else makeKidOutfits(tailor);
@@ -51,15 +61,28 @@ export class Wardrobe {
     for (const [name, surface] of this.dyed) {
       surface.apply(outfit.dye?.[name], outfit.gloss?.[name]);
     }
+    for (const surface of this.redyed) surface.apply(outfit.redye);
     this.hair?.squash(outfit.hatPress ?? 0);
     for (const mesh of this.badge) mesh.visible = id === "bear";
     this.show(id, true);
   }
 
-  /** Hides what the outfit adds to him. His own clothes keep their colours. */
+  /** Hides what the outfit adds. The clothes underneath keep their colours. */
   takeOff() {
     if (this.wearing) this.show(this.wearing, false);
     this.wearing = null;
+  }
+
+  /** Throws everything away that isn't part of the model itself. */
+  dispose() {
+    for (const { objects, cloths, soft } of Object.values(this.parts)) {
+      for (const object of objects) {
+        object.removeFromParent();
+        throwAway(object);
+      }
+      for (const cloth of cloths) cloth.dispose();
+      for (const body of soft) body.dispose();
+    }
   }
 
   private show(id: OutfitId, visible: boolean) {

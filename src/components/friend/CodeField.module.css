@@ -1,22 +1,15 @@
 .field {
-  display: block;
+  display: grid;
+  gap: 8px;
 }
 .label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: 700;
+  font-weight: 640;
 }
 .tiles {
   position: relative;
   display: block;
-  width: min(100%, 340px);
-  border-radius: 10px;
 }
-.tiles:focus-within {
-  outline: 3px solid var(--yellow);
-  outline-offset: 5px;
-}
-/* the tiles show what is typed, so the field itself stays out of sight */
+/* the letters are drawn by the tiles, so the field itself stays invisible */
 .tiles input {
   position: absolute;
   inset: 0;
@@ -25,9 +18,11 @@
   background: none;
   color: transparent;
   caret-color: transparent;
-  outline: none;
+  font-size: 16px;
+  text-transform: uppercase;
   cursor: text;
 }
-.tiles input::selection {
-  background: none;
+.tiles input:focus {
+  outline: 3px solid var(--gold);
+  outline-offset: 5px;
 }

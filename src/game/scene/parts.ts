@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Triple } from "../types";
 
-/* Small building blocks. Everything in the playroom, apart from the two fighters, is put together from these. */
+/* Small building blocks. Everything that isn’t a fighter is put together from these. */
 
 export const vec = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const UP = vec(0, 1, 0);
@@ -121,4 +121,19 @@ export function starPath(
     g[i ? "lineTo" : "moveTo"](x + Math.cos(angle) * r, y + Math.sin(angle) * r);
   }
   g.closePath();
+}
+
+/** Gives back everything that a part of the scene holds on the graphics card. */
+export function throwAway(root: THREE.Object3D) {
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh || object instanceof THREE.Sprite)) return;
+    object.geometry.dispose();
+    if (object instanceof THREE.InstancedMesh) object.dispose();
+    for (const material of [object.material].flat()) {
+      for (const value of Object.values(material)) {
+        if (value instanceof THREE.Texture) value.dispose();
+      }
+      material.dispose();
+    }
+  });
 }

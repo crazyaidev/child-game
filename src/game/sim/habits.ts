@@ -1,4 +1,4 @@
-import { MOVES, type MoveId } from "../data/moves";
+import type { Move } from "../data/moves";
 import { clamp } from "../math";
 
 type Kind = "low" | "air" | "punch" | "other";
@@ -9,9 +9,9 @@ export class Habits {
   heat = 0;
   private readonly recent: Kind[] = [];
 
-  note(id: MoveId) {
+  note(move: Move) {
     this.heat++;
-    this.recent.push(kindOf(id));
+    this.recent.push(kindOf(move));
     if (this.recent.length > 9) this.recent.shift();
   }
 
@@ -34,9 +34,8 @@ export class Habits {
   }
 }
 
-function kindOf(id: MoveId): Kind {
-  if (MOVES[id].low) return "low";
-  if (id === "fly" || id === "hammer") return "air";
-  if (["jab", "cross", "upper", "low"].includes(id)) return "punch";
-  return "other";
+function kindOf({ low, air, usesGear, rank, height }: Move): Kind {
+  if (low) return "low";
+  if (air) return "air";
+  return !usesGear && rank < 3 && height[0] >= 0.25 ? "punch" : "other";
 }

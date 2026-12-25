@@ -1,27 +1,63 @@
 import { PI } from "../math";
-import { lettering } from "../scene/lettering";
 import { paint } from "../scene/parts";
 
 /** The small pictures that particles are made of. White ones are coloured when they are used. */
 export const createPictures = () => ({
-  star: paint(96, 96, (g) => {
-    g.translate(48, 50);
+  /** The flare where a hit lands: long and short tongues of light. */
+  flash: paint(256, 256, (g) => {
+    g.translate(128, 128);
+    const tongues = (count: number, long: number, wide: number, core: string, rim: string) => {
+      for (let i = 0; i < count; i++) {
+        const angle = (i * 2 * PI) / count + 0.5 * Math.sin(i * 7.3);
+        const length = long * (0.62 + 0.38 * Math.abs(Math.sin(i * 4.7 + 1)));
+        const shine = g.createLinearGradient(0, 0, length, 0);
+        shine.addColorStop(0, core);
+        shine.addColorStop(0.45, rim);
+        shine.addColorStop(1, "rgba(255,120,30,0)");
+        g.save();
+        g.rotate(angle);
+        g.fillStyle = shine;
+        g.beginPath();
+        g.moveTo(0, -wide);
+        g.quadraticCurveTo(length * 0.4, -wide * 0.35, length, 0);
+        g.quadraticCurveTo(length * 0.4, wide * 0.35, 0, wide);
+        g.fill();
+        g.restore();
+      }
+    };
+    tongues(19, 122, 9, "rgba(255,226,150,1)", "rgba(255,160,48,.85)");
+    tongues(11, 74, 11, "rgba(255,255,246,1)", "rgba(255,236,176,.9)");
+    const heart = g.createRadialGradient(0, 0, 0, 0, 0, 46);
+    heart.addColorStop(0, "rgba(255,255,255,1)");
+    heart.addColorStop(0.5, "rgba(255,250,226,.92)");
+    heart.addColorStop(1, "rgba(255,220,140,0)");
+    g.fillStyle = heart;
     g.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 ? 18 : 41;
-      const a = (i * PI) / 5 - PI / 2;
-      g[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r);
-    }
-    g.closePath();
-    g.lineJoin = "round";
-    g.lineWidth = 9;
-    g.strokeStyle = "#141852";
-    g.stroke();
-    g.fillStyle = "#ffd44f";
+    g.arc(0, 0, 46, 0, 7);
     g.fill();
-    g.lineWidth = 3;
-    g.strokeStyle = "#fff3c4";
-    g.stroke();
+  }),
+  /** One spark. It flies with its point ahead. */
+  spark: paint(128, 24, (g) => {
+    const shine = g.createLinearGradient(0, 0, 128, 0);
+    shine.addColorStop(0, "rgba(255,150,40,0)");
+    shine.addColorStop(0.6, "rgba(255,190,84,.95)");
+    shine.addColorStop(0.88, "rgba(255,255,240,1)");
+    shine.addColorStop(1, "rgba(255,255,240,0)");
+    g.fillStyle = shine;
+    g.beginPath();
+    g.moveTo(0, 12);
+    g.quadraticCurveTo(90, 1, 124, 12);
+    g.quadraticCurveTo(90, 23, 0, 12);
+    g.fill();
+  }),
+  /** A soft point of light. */
+  ember: paint(48, 48, (g) => {
+    const r = g.createRadialGradient(24, 24, 0, 24, 24, 23);
+    r.addColorStop(0, "rgba(255,255,255,1)");
+    r.addColorStop(0.3, "rgba(255,255,255,.8)");
+    r.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = r;
+    g.fillRect(0, 0, 48, 48);
   }),
   cloud: paint(64, 64, (g) => {
     const r = g.createRadialGradient(32, 32, 4, 32, 32, 31);
@@ -31,111 +67,92 @@ export const createPictures = () => ({
     g.fillStyle = r;
     g.fillRect(0, 0, 64, 64);
   }),
-  ring: paint(128, 128, (g) => {
-    g.lineWidth = 11;
-    g.strokeStyle = "#fff8e4";
-    g.beginPath();
-    g.arc(64, 64, 52, 0, 7);
-    g.stroke();
-  }),
-  nut: paint(64, 64, (g) => {
-    g.translate(32, 32);
-    g.beginPath();
-    for (let i = 0; i < 6; i++) {
-      g[i ? "lineTo" : "moveTo"](Math.cos((i * PI) / 3) * 24, Math.sin((i * PI) / 3) * 24);
-    }
-    g.closePath();
-    g.lineWidth = 5;
-    g.strokeStyle = "#4a5670";
-    g.fillStyle = "#c9d0da";
-    g.fill();
-    g.stroke();
-    g.beginPath();
-    g.arc(0, 0, 10, 0, 7);
-    g.fillStyle = "#4a5670";
-    g.fill();
-  }),
-  chip: paint(32, 32, (g) => {
-    g.fillStyle = "#fff";
-    g.beginPath();
-    g.roundRect(3, 8, 26, 16, 4);
-    g.fill();
-  }),
-  soap: paint(256, 256, (g) => {
-    const c = 128;
-    const r = g.createRadialGradient(c, c, 60, c, c, 122);
-    r.addColorStop(0, "rgba(235,250,255,.12)");
-    r.addColorStop(0.55, "rgba(190,235,255,.24)");
-    r.addColorStop(0.78, "rgba(255,205,240,.45)");
-    r.addColorStop(0.9, "rgba(160,215,255,.72)");
-    r.addColorStop(0.965, "rgba(255,255,255,.98)");
+  ring: paint(256, 256, (g) => {
+    const r = g.createRadialGradient(128, 128, 100, 128, 128, 126);
+    r.addColorStop(0, "rgba(255,246,226,0)");
+    r.addColorStop(0.6, "rgba(255,246,226,.24)");
+    r.addColorStop(0.86, "rgba(255,252,240,.85)");
     r.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = r;
     g.beginPath();
-    g.arc(c, c, 122, 0, 7);
+    g.arc(128, 128, 126, 0, 7);
     g.fill();
-    g.lineCap = "round";
-    g.strokeStyle = "rgba(255,255,255,.92)";
-    g.lineWidth = 12;
-    g.beginPath();
-    g.arc(c, c, 96, 3.5, 4.35);
-    g.stroke();
-    g.beginPath();
-    g.arc(c, c, 96, 4.6, 4.72);
-    g.stroke();
-    g.lineWidth = 7;
-    g.strokeStyle = "rgba(255,255,255,.6)";
-    g.beginPath();
-    g.arc(c, c, 98, 0.35, 1.05);
-    g.stroke();
   }),
-  feather: paint(64, 64, (g) => {
-    g.translate(32, 32);
-    g.rotate(0.5);
-    g.fillStyle = "#fffdf6";
-    g.strokeStyle = "#cfd9ea";
+  /** A splinter of wood, broken along the grain. */
+  splinter: paint(96, 32, (g) => {
+    g.fillStyle = "#a9753f";
+    g.beginPath();
+    g.moveTo(2, 18);
+    g.lineTo(30, 7);
+    g.lineTo(74, 4);
+    g.lineTo(94, 13);
+    g.lineTo(66, 20);
+    g.lineTo(80, 27);
+    g.lineTo(26, 27);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "#e6bf8a";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(14, 17);
+    g.lineTo(78, 9);
+    g.stroke();
+    g.strokeStyle = "#6e4420";
     g.lineWidth = 2;
     g.beginPath();
-    g.moveTo(0, 28);
-    g.bezierCurveTo(-17, 12, -13, -20, 2, -28);
-    g.bezierCurveTo(16, -16, 14, 12, 0, 28);
-    g.fill();
-    g.stroke();
-    g.beginPath();
-    g.moveTo(0, 30);
-    g.lineTo(1, -20);
+    g.moveTo(24, 24);
+    g.lineTo(70, 24);
     g.stroke();
   }),
-  drop: paint(48, 64, (g) => {
-    g.fillStyle = "#4fb3ff";
+  /** A scrap of paper from a firecracker. */
+  scrap: paint(40, 32, (g) => {
+    g.fillStyle = "#fff";
     g.beginPath();
-    g.moveTo(24, 3);
-    g.bezierCurveTo(30, 20, 44, 30, 44, 42);
-    g.arc(24, 42, 20, 0, PI);
-    g.bezierCurveTo(4, 30, 18, 20, 24, 3);
-    g.fill();
-    g.fillStyle = "rgb(255 255 255/.8)";
-    g.beginPath();
-    g.ellipse(16, 42, 5, 8, 0.3, 0, 7);
+    g.moveTo(4, 6);
+    g.lineTo(22, 3);
+    g.lineTo(36, 11);
+    g.lineTo(31, 27);
+    g.lineTo(12, 29);
+    g.closePath();
     g.fill();
   }),
-  coin: paint(64, 64, (g) => {
-    g.fillStyle = "#c97f1c";
-    g.beginPath();
-    g.arc(32, 32, 30, 0, 7);
-    g.fill();
-    g.fillStyle = "#ffc247";
-    g.beginPath();
-    g.arc(32, 32, 25, 0, 7);
-    g.fill();
-    g.fillStyle = "#fff1c9";
-    g.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a = (i * PI) / 5 - PI / 2;
-      const r = i % 2 ? 7 : 15;
-      g[i ? "lineTo" : "moveTo"](32 + Math.cos(a) * r, 33 + Math.sin(a) * r);
+  /** Air that strikes: crescents, one behind the other, that bulge to the right. */
+  gust: paint(256, 256, (g) => {
+    g.lineCap = "round";
+    for (let i = 0; i < 7; i++) {
+      const x = 26 + i * 25;
+      const wide = 0.5 + 0.07 * i;
+      const rim = g.createLinearGradient(0, 20, 0, 236);
+      rim.addColorStop(0, "rgba(255,255,255,0)");
+      rim.addColorStop(0.5, `rgba(255,255,255,${0.16 + 0.12 * i})`);
+      rim.addColorStop(1, "rgba(255,255,255,0)");
+      g.strokeStyle = rim;
+      g.lineWidth = 3 + i * 1.7;
+      g.beginPath();
+      g.arc(x - 62, 128, 108, -wide, wide);
+      g.stroke();
     }
+  }),
+  /** A bronze coin with a square hole. */
+  coin: paint(96, 96, (g) => {
+    g.translate(48, 48);
+    g.fillStyle = "#6f4a14";
+    g.beginPath();
+    g.arc(0, 0, 46, 0, 7);
     g.fill();
+    g.fillStyle = "#d8a03a";
+    g.beginPath();
+    g.arc(0, 0, 42, 0, 7);
+    g.fill();
+    g.strokeStyle = "#8d611d";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(0, 0, 34, 0, 7);
+    g.stroke();
+    g.fillStyle = "#8d611d";
+    g.fillRect(-14, -14, 28, 28);
+    g.globalCompositeOperation = "destination-out";
+    g.fillRect(-10, -10, 20, 20);
   }),
   thinRing: paint(192, 192, (g) => {
     g.lineWidth = 6;
@@ -233,30 +250,3 @@ function drawPuff(g: CanvasRenderingContext2D, x: number, y: number, r: number) 
   g.arc(x, y, r, 0, 7);
   g.fill();
 }
-
-/** A comic word in a star burst: POW! */
-export const paintWord = (t: string) =>
-  paint(320, 220, (g) => {
-    g.translate(160, 110);
-    g.beginPath();
-    for (let i = 0; i < 26; i++) {
-      const r = i % 2 ? 0.74 : 1;
-      const a = (i * PI) / 13;
-      g[i ? "lineTo" : "moveTo"](Math.cos(a) * 150 * r, Math.sin(a) * 100 * r);
-    }
-    g.closePath();
-    g.lineJoin = "round";
-    g.lineWidth = 12;
-    g.strokeStyle = "#141852";
-    g.stroke();
-    g.fillStyle = "#ffcf45";
-    g.fill();
-    g.rotate(-0.1);
-    g.font = lettering(Math.min(60, Math.round(300 / t.length)));
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.lineWidth = 15;
-    g.strokeText(t, 0, 4);
-    g.fillStyle = "#fff8ea";
-    g.fillText(t, 0, 4);
-  });

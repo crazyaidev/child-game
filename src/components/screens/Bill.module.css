@@ -1,0 +1,23 @@
+.bill {
+  display: grid;
+  gap: 5px;
+}
+.bill > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.bill dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bill .sum {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1.5px solid var(--ink);
+  font-size: 18px;
+  font-weight: 720;
+}

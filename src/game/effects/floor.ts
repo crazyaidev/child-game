@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Actor } from "../fighter/actor";
 import type { Game } from "../game";
 import { lerp, PI } from "../math";
-import { put, vec } from "../scene/parts";
+import { vec } from "../scene/parts";
 
 type Shadow = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 
@@ -10,10 +10,11 @@ type Shadow = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 export class FloorEffects {
   private readonly players = new Map<Actor, readonly Shadow[]>();
   private readonly robot: readonly Shadow[];
-  private readonly wave = buildWave();
+  private readonly wave: THREE.Group;
 
   constructor(private readonly game: Game) {
     this.robot = [this.shadow(0.22, 0.17), this.shadow(0.22, 0.17)];
+    this.wave = buildWave(game.particles.pictures.cloud);
     game.stage.scene.add(this.wave);
   }
 
@@ -60,7 +61,7 @@ export class FloorEffects {
       const shadow = this.robot[i];
       shadow.position.x = heel.x + Math.sign(facing) * 0.02;
       shadow.position.z = heel.z;
-      shadow.scale.setScalar(rig.foe.scale ?? 1);
+      shadow.scale.setScalar(Math.abs(facing));
       shadow.material.opacity = Math.max(0.45, 1 - Math.max(0, heel.y) / 0.4);
       shadow.visible = rig.group.visible;
     });
@@ -72,30 +73,36 @@ export class FloorEffects {
     this.wave.visible = !!first;
     if (!first) return;
     this.wave.position.set(first.x * mirror, 0, 0);
-    this.wave.scale.set(first.direction * mirror, 0.9 + 0.12 * Math.sin(clock * 40), 1);
+    this.wave.scale.set(first.direction * mirror, 0.92 + 0.14 * Math.sin(clock * 34), 1);
   }
 }
 
 const heel = vec();
 const toe = vec();
 
-function buildWave() {
+/** A roll of dust that runs along the floor: high in front, and thinning out behind. */
+function buildWave(cloud: THREE.Texture) {
   const wave = new THREE.Group();
-  ["#ffd44f", "#f5a83f", "#fff4df"].forEach((color, i) => {
-    put(
-      wave,
-      new THREE.TorusGeometry(0.1 - 0.022 * i, 0.022, 10, 24, PI),
-      new THREE.MeshStandardMaterial({
-        color,
-        roughness: 0.5,
-        emissive: "#c97f1c",
-        emissiveIntensity: 0.25,
-      }),
-      [-0.07 * i, 0, 0],
-      [1.6, 1, 1],
-      [0, PI / 2, 0],
-    );
-  });
+  const puffs = [
+    [0.02, 0.09, 0.2, 0.95],
+    [-0.05, 0.13, 0.25, 0.9],
+    [-0.14, 0.09, 0.24, 0.75],
+    [-0.24, 0.07, 0.22, 0.5],
+    [0.05, 0.04, 0.14, 1],
+  ] as const;
+  for (const [x, y, size, thick] of puffs) {
+    const material = new THREE.SpriteMaterial({
+      map: cloud,
+      color: "#efe4cc",
+      opacity: thick,
+      transparent: true,
+      depthWrite: false,
+    });
+    const puff = new THREE.Sprite(material);
+    puff.position.set(x, y, 0.12);
+    puff.scale.setScalar(size);
+    wave.add(puff);
+  }
   wave.visible = false;
   return wave;
 }

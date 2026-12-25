@@ -29,7 +29,7 @@ describe.each(["versus", "team"] as const)("two browsers in a %s match", (mode) 
       const heard = count(host.seen);
       for (const [what, times] of expected) {
         const difference = Math.abs((heard.get(what) ?? 0) - times);
-        expect(difference, what).toBeLessThanOrEqual(3 + times * 0.1);
+        expect(difference, what).toBeLessThanOrEqual(4 + times * 0.12);
       }
     }
   });

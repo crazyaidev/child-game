@@ -1,0 +1,20 @@
+.command {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  vertical-align: middle;
+}
+.command i {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+.command .limb {
+  width: 20px;
+  height: 20px;
+  margin-left: 5px;
+}
+.command svg {
+  display: block;
+}

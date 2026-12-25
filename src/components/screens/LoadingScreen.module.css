@@ -1,16 +1,38 @@
 .loading {
   position: absolute;
-  z-index: 5;
   inset: 0;
   display: grid;
   place-content: center;
-  gap: 24px;
+  justify-items: center;
+  gap: 20px;
   padding: 24px;
-  background: var(--ink) var(--grain);
+  background: var(--mist);
+  text-align: center;
 }
-.loading p {
-  max-width: 34ch;
-  min-height: 3em;
-  color: var(--mist);
+.name span {
+  display: flex;
+  justify-content: center;
+  background: linear-gradient(90deg, var(--ink) 0 0) 0 0 / calc(var(--written) * 100%) 100%
+    no-repeat #c4cbc5;
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(64px, 17vmin, 150px);
+  line-height: 1.15;
+  transition: background-size 0.25s;
+}
+.name b {
+  font-weight: 400;
+}
+.name h1 {
+  margin-top: 4px;
+  font-size: clamp(24px, 5.6vmin, 46px);
+  font-stretch: 112%;
+  font-weight: 830;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.loading > p {
+  max-width: 34em;
+  color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }

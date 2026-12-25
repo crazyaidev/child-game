@@ -1,7 +1,7 @@
 import { freeze } from "../sim/state";
 import type { LevelIndex } from "../types";
 
-/** How hard the robots try. Most values multiply a robot's own. */
+/** How hard the wooden men try. Most values multiply their own. The masters have their own numbers in sim/rival.ts. */
 export interface Level {
   name: string;
   note: string;
@@ -34,7 +34,7 @@ export interface Level {
 export const LEVELS: readonly Level[] = freeze([
   {
     name: "Easy",
-    note: "Robots take their time. Wins pay a little less.",
+    note: "They take their time. Wins pay a little less.",
     hp: 1,
     damage: 0.9,
     pause: 1.1,
@@ -53,7 +53,7 @@ export const LEVELS: readonly Level[] = freeze([
   },
   {
     name: "Normal",
-    note: "Robots guard, hit back and follow up.",
+    note: "They guard, hit back and follow up.",
     hp: 1.3,
     damage: 1.25,
     pause: 0.72,
@@ -72,7 +72,7 @@ export const LEVELS: readonly Level[] = freeze([
   },
   {
     name: "Hard",
-    note: "Robots chain attacks and dodge yours. Wins pay 1.5 times as much.",
+    note: "They chain attacks and dodge yours. Wins pay 1.5 times as much.",
     hp: 1.48,
     damage: 1.5,
     pause: 0.48,
@@ -91,7 +91,7 @@ export const LEVELS: readonly Level[] = freeze([
   },
   {
     name: "Expert",
-    note: "Robots leave no time to breathe. Wins pay 2.2 times as much.",
+    note: "They leave no time to breathe. Wins pay 2.2 times as much.",
     hp: 1.65,
     damage: 1.8,
     pause: 0.3,

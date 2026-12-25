@@ -66,7 +66,13 @@ export class Actor implements Wearer {
     return this.views.has(id);
   }
 
-  /** Puts a loaded fighter on the mat. */
+  /** Gives back what a fighter takes up. He must not be on the platform. */
+  forget(id: FighterId) {
+    this.views.get(id)?.model.dispose();
+    this.views.delete(id);
+  }
+
+  /** Puts a loaded fighter on the platform. */
   enter(id: FighterId, outfit: OutfitId) {
     if (this.view) {
       this.view.model.root.visible = false;
@@ -75,6 +81,7 @@ export class Actor implements Wearer {
     this.view = this.views.get(id)!;
     this.view.model.root.visible = true;
     this.gear.attachTo(this.bones.RightHand, this.player.fighter.grip);
+    this.trails.dye(this.player.fighter.dye);
     this.dress(outfit);
   }
 

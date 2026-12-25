@@ -1,19 +1,20 @@
 .portrait {
   display: block;
+  width: 100%;
   height: auto;
-  pointer-events: none;
 }
 .face,
-.item {
+.gear {
   display: block;
+  width: 100%;
   aspect-ratio: 1;
   background-repeat: no-repeat;
 }
 .face {
   background-image: url("../../assets/faces.webp");
-  background-size: 400% 1400%;
+  background-size: 800% 500%;
 }
-.item {
-  background-image: url("../../assets/items.webp");
-  background-size: 700% 400%;
+.gear {
+  background-image: url("../../assets/gear.webp");
+  background-size: 600% 200%;
 }

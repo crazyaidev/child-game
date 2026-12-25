@@ -2,7 +2,7 @@ import { GEAR } from "@/game/data/gear";
 import { useGame, useUi } from "../game-context";
 import { cx } from "../ui/class-names";
 import { Icon } from "../ui/Icon";
-import { ItemPicture } from "../ui/pictures";
+import { GearPicture } from "../ui/pictures";
 import { useCoarsePointer } from "../use-coarse-pointer";
 import s from "./GearSlots.module.css";
 
@@ -15,7 +15,7 @@ export function GearSlots() {
   const ammo = useUi((state) => state.ammo);
   if (bag.length < 2) return null;
   return (
-    <div className={s.slots}>
+    <div className={cx(s.slots, thumbs && s.thumbs)}>
       {bag.map((item, i) => {
         const gear = item === "bare" ? null : GEAR[item];
         const left = item === "bare" ? 0 : (ammo[item] ?? 0);
@@ -25,6 +25,7 @@ export function GearSlots() {
             type="button"
             className={cx(s.slot, item === hand && s.on)}
             aria-label={gear?.name ?? "Bare hands"}
+            aria-pressed={item === hand}
             tabIndex={-1}
             onPointerDown={(event) => {
               // keeps the keyboard with the fighter
@@ -32,7 +33,7 @@ export function GearSlots() {
               game.swapTo(item);
             }}
           >
-            {item === "bare" ? <Icon name="fist" size="62%" /> : <ItemPicture id={item} />}
+            {item === "bare" ? <Icon name="fist" size="58%" /> : <GearPicture id={item} />}
             {!thumbs && <kbd>{i + 1}</kbd>}
             {gear?.ammo && (
               <span className={s.pips}>

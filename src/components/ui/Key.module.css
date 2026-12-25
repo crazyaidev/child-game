@@ -1,18 +1,15 @@
 .key {
   display: inline-grid;
   place-items: center;
-  min-width: 2em;
-  height: 2em;
-  padding: 0 0.5em;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 3px 0 #a9b1e6;
-  color: var(--ink);
-  font: 700 0.95em/1 var(--font-text);
-  text-shadow: none;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  background: var(--ink);
+  color: var(--mist);
+  font: 700 13px/1 var(--font-text);
+  white-space: nowrap;
 }
 .down {
-  background: var(--yellow);
-  box-shadow: none;
-  translate: 0 3px;
+  background: var(--gold);
+  color: var(--ink);
 }

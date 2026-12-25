@@ -17,7 +17,7 @@ export function OutfitPicker() {
   return (
     <div>
       <h3 className={s.heading} id="outfit">
-        Outfit <span>{OUTFITS[wears].name}</span>
+        Outfit: {OUTFITS[wears].name}
       </h3>
       <div
         className={s.outfits}
@@ -39,7 +39,7 @@ export function OutfitPicker() {
               game.dress(id);
             })}
           >
-            <Face outfit={id} />
+            <Face of={id} />
           </button>
         ))}
       </div>

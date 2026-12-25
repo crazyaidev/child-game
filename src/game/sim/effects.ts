@@ -10,18 +10,16 @@ import type { Tone } from "../types";
  */
 export interface Effects {
   sound(id: SoundId): void;
-  /** Stars and a ring where a hit lands. */
+  /** Sparks and a ring where a hit lands. */
   burst(x: number, y: number, count: number, big?: boolean): void;
   dust(x: number, count?: number, speed?: number): void;
-  /** Nuts and chips of paint, when a robot is hit. */
-  nuts(x: number, y: number, count: number): void;
+  /** Splinters, when a wooden man is hit. */
+  splinters(x: number, y: number, count: number): void;
   impact(id: ImpactId, x: number, y: number, count: number, tint?: string): void;
   emit(picture: PictureId, options: ParticleOptions): void;
-  /** A comic word in a star. */
-  word(text: string, options: ParticleOptions): void;
   shake(amount: number): void;
-  /** The crowd hops. `joy` runs from 0 to 1. */
-  cheer(joy: number): void;
+  /** What stands around them stirs: leaves fly up, banners and lanterns swing. `force` runs from 0 to 1. */
+  stir(force: number): void;
   /**
    * The small words at the side.
    *
@@ -30,6 +28,8 @@ export interface Effects {
   say(text: string, to: number, steps?: number): void;
   /** The big words in the middle. */
   announce(text: string, tone?: Tone, steps?: number): void;
+  /** A super move begins: everything else goes dark for a moment. */
+  spotlight(player: number, name: string): void;
   /** Everybody has moved, so their bodies can follow. */
   moved(): void;
 }
@@ -41,13 +41,13 @@ export const NO_EFFECTS: Effects = {
   sound: nothing,
   burst: nothing,
   dust: nothing,
-  nuts: nothing,
+  splinters: nothing,
   impact: nothing,
   emit: nothing,
-  word: nothing,
   shake: nothing,
-  cheer: nothing,
+  stir: nothing,
   say: nothing,
   announce: nothing,
+  spotlight: nothing,
   moved: nothing,
 };

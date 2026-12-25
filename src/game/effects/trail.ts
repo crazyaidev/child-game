@@ -6,16 +6,16 @@ const POINTS = 14;
 const LIFE = 9;
 const NOWHERE = vec(0, -9, 0);
 
-/** The coloured ribbon behind a swing. */
+/** The ribbon of light behind a swing. */
 export class Trail {
   private readonly geometry = new THREE.BufferGeometry();
   private readonly positions = new Float32Array(POINTS * 6);
   private readonly colours = new Float32Array(POINTS * 8);
   private readonly mesh: THREE.Mesh;
-  private readonly colour: THREE.Color;
+  readonly colour = new THREE.Color();
   private readonly pieces: { inner: THREE.Vector3; outer: THREE.Vector3; age: number }[] = [];
 
-  constructor(scene: THREE.Scene, colour: string) {
+  constructor(scene: THREE.Scene) {
     const faces: number[] = [];
     for (let i = 0; i < POINTS - 1; i++) {
       faces.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
@@ -23,7 +23,6 @@ export class Trail {
     this.geometry.setAttribute("position", new THREE.BufferAttribute(this.positions, 3));
     this.geometry.setAttribute("color", new THREE.BufferAttribute(this.colours, 4));
     this.geometry.setIndex(faces);
-    this.colour = new THREE.Color(colour);
     this.mesh = new THREE.Mesh(
       this.geometry,
       new THREE.MeshBasicMaterial({
@@ -50,7 +49,7 @@ export class Trail {
       const piece = pieces[Math.min(i, pieces.length - 1)];
       const a = piece?.inner ?? NOWHERE;
       const b = piece?.outer ?? NOWHERE;
-      const alpha = i < pieces.length ? 0.85 * Math.max(0, 1 - piece.age / LIFE) : 0;
+      const alpha = i < pieces.length ? 0.7 * Math.max(0, 1 - piece.age / LIFE) : 0;
       this.positions.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6);
       this.colours.set(
         [colour.r, colour.g, colour.b, alpha * 0.15, colour.r, colour.g, colour.b, alpha],

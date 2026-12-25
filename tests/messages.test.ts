@@ -6,7 +6,7 @@ const seat = {
   name: "Mia",
   fighter: "kid",
   outfit: "hero",
-  gear: ["pillow", "noodle"],
+  gear: ["stick", "staff"],
   ready: true,
   away: false,
   loaded: ["kid", "grownup"],
@@ -41,10 +41,10 @@ test("whatever doesn't make sense is corrected or ignored", () => {
   expect(readMessage({ type: "start", start: { ...start, players: [seat] } })).toBeNull();
   expect(readMessage({ type: "start", start: { ...start, seed: -1 } })).toBeNull();
 
-  // somebody else's clothes, a tool the kid can't have, and far too much of everything
-  const strange = { ...seat, outfit: "slugger", gear: ["bat", "pillow", "pillow", "__proto__"] };
+  // somebody else's clothes, gear the boy can't have, and far too much of everything
+  const strange = { ...seat, outfit: "slugger", gear: ["bat", "stick", "stick", "__proto__"] };
   expect(readMessage({ type: "seat", seat: strange })).toMatchObject({
-    seat: { outfit: "bear", gear: ["pillow"] },
+    seat: { outfit: "bear", gear: ["stick"] },
   });
 });
 

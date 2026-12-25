@@ -2,9 +2,10 @@ import { FIGHTERS } from "../data/fighters";
 import { FOES } from "../data/foes";
 import type { Game } from "../game";
 import { clamp } from "../math";
-import { celebrate, payToyFight } from "../rounds";
+import { scoreText } from "../cards";
+import { celebrate, payForFriend } from "../rounds";
 import type { InputBits } from "../sim/input";
-import { Match, RESULT_STEPS } from "../sim/match";
+import { CARD_CLOSES, CARD_OPENS, Match, RESULT_STEPS } from "../sim/match";
 import type { Hand } from "../sim/player";
 import { Random } from "../sim/random";
 import type { Contender, Receipt } from "../ui-state";
@@ -14,10 +15,6 @@ import { pack, unpack } from "./packets";
 import { Rollback, type Moment } from "./rollback";
 import { SteadyEffects } from "./steady-effects";
 
-/** The card opens this many steps before the bow. */
-const CARD_OPENS = 20;
-/** It starts to close this many steps before the next round, so the marks are empty behind it. */
-const CARD_CLOSES = 36;
 /** With nothing new to say, a packet goes out this often, in milliseconds. */
 const IDLE = 50;
 
@@ -137,7 +134,7 @@ export class SharedMatch {
     if (robot) {
       won = robot.hp <= 0;
       receipt = { rows: [], total: this.earned };
-    } else receipt = payToyFight(game, won);
+    } else receipt = payForFriend(game, won);
     game.ui.set({
       menu: {
         kind: "together",
@@ -172,19 +169,8 @@ export function cardFor(
   if (mode === "team") {
     const { name, kind } = FOES[round];
     const right = { name, looks: kind };
-    return { left: you, partner: friend, right, text: `Robot ${round + 1} of ${FOES.length}` };
+    return { left: you, partner: friend, right, text: `Wooden man ${round + 1} of ${FOES.length}` };
   }
-  const ours = wins[me];
-  const theirs = wins[1 - me];
-  const text =
-    round === 0
-      ? "Win two rounds"
-      : ours === theirs
-        ? ours
-          ? "One each, this one decides"
-          : `Round ${round + 1}`
-        : ours > theirs
-          ? "You lead by a round"
-          : `${friend.name} leads by a round`;
+  const text = scoreText(round, wins[me], wins[1 - me], friend.name);
   return { left: you, right: friend, text };
 }

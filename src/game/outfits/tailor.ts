@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { Cloth, type Capsule, type Hull } from "../physics/cloth";
 import type { SoftBody } from "../physics/soft-body";
 import { vec } from "../scene/parts";
-import type { FighterId, OutfitId, Triple } from "../types";
+import type { FighterId, MasterId, OutfitId, Triple } from "../types";
 import { HeadShape } from "./head-shape";
 
 export type Bones = Record<string, THREE.Bone>;
@@ -34,6 +34,9 @@ interface BarEnd {
   now: THREE.Vector3;
 }
 
+/** Whoever goes shopping. The masters wear what they have always worn. */
+export type Customer = Exclude<FighterId, MasterId>;
+
 /** The tools for making outfits on one fighter. Hats and belts are measured on his real hair and clothes. */
 export class Tailor {
   readonly parts: Partial<Record<OutfitId, OutfitParts>> = {};
@@ -48,7 +51,7 @@ export class Tailor {
 
   constructor(
     readonly scene: THREE.Scene,
-    fighter: FighterId,
+    fighter: Customer,
     readonly meshes: readonly THREE.SkinnedMesh[],
     private readonly bones: Bones,
     readonly wearer: Wearer,
@@ -180,7 +183,7 @@ export class Tailor {
 
 export const materialOf = (mesh: THREE.Mesh) => mesh.material as THREE.MeshPhysicalMaterial;
 
-const HEAD_CENTRE: Record<FighterId, Triple> = {
+const HEAD_CENTRE: Record<Customer, Triple> = {
   kid: [0, 0.652, -0.012],
   grownup: [0, 0.731, -0.01],
 };
@@ -188,7 +191,7 @@ const HEAD_CENTRE: Record<FighterId, Triple> = {
 /** The bone that moves it, or one for each end. */
 type Bar = readonly [bones: readonly string[], from: Triple, to: Triple, radius: number];
 
-const BODY: Record<FighterId, readonly Bar[]> = {
+const BODY: Record<Customer, readonly Bar[]> = {
   kid: [
     [["Spine2", "Hips"], [0, 0.47, -0.022], [0, 0.31, -0.012], 0.062],
     [["Head"], [0, 0.6, -0.02], [0, 0.66, -0.012], 0.098],

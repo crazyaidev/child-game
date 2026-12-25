@@ -1,10 +1,16 @@
+import type { CSSProperties } from "react";
+import { FIGHTERS } from "@/game/data/fighters";
+import { FOES, type FoeKind } from "@/game/data/foes";
+import { OUTFITS } from "@/game/data/outfits";
 import type { Contender } from "@/game/ui-state";
+import { Brush } from "../cloth/Brush";
+import cloth from "../cloth/cloth.module.css";
 import { useGame, useUi } from "../game-context";
 import { cx } from "../ui/class-names";
-import { isRobot, Portrait } from "../ui/pictures";
+import { Portrait, type Looks } from "../ui/pictures";
 import s from "./VersusCard.module.css";
 
-/** Two halves of the mat slide in from both sides, lock together over the screen, and open on the next fight. */
+/** Two curtains, each in the colour of a fighter, close over the screen and open on the fight. */
 export function VersusCard() {
   const game = useGame();
   const card = useUi((state) => state.card);
@@ -19,27 +25,46 @@ export function VersusCard() {
       aria-label={`${names} against ${right.name}. ${text}`}
       onPointerDown={game.skipCard}
     >
-      <Half side="right" fighters={[right]} />
-      <Half side="left" fighters={yours} />
-      <p className={s.text}>{text}</p>
+      <Curtain side="right" fighters={[right]} />
+      <Curtain side="left" fighters={yours} />
+      <p className={s.text}>
+        <i className={cloth.stroke} aria-hidden />
+        <span>{text}</span>
+      </p>
     </div>
   );
 }
 
-const Half = ({ side, fighters }: { side: "left" | "right"; fighters: readonly Contender[] }) => (
-  <div className={cx(s.half, s[side], fighters.length > 1 && s.two)}>
-    {fighters.map(({ looks }, i) => (
-      // robots are drawn looking to the left already
-      <Portrait
-        key={i}
-        of={looks}
-        className={cx(s.portrait, side === "right" && !isRobot(looks) && s.turned)}
-      />
-    ))}
-    <p className={s.names}>
-      {fighters.map(({ name }, i) => (
-        <b key={i}>{name}</b>
-      ))}
-    </p>
-  </div>
-);
+const isWooden = (looks: Looks): looks is FoeKind => !(looks in OUTFITS);
+
+/** What is written on somebody's curtain, and its colour. */
+function clothOf(looks: Looks) {
+  if (isWooden(looks)) {
+    const { body, number } = FOES.find(({ kind }) => kind === looks)!;
+    return { dye: body, brush: `木人${number}` };
+  }
+  const { dye, chinese } = FIGHTERS[OUTFITS[looks].owner];
+  return { dye, brush: chinese };
+}
+
+function Curtain({ side, fighters }: { side: "left" | "right"; fighters: readonly Contender[] }) {
+  const { dye, brush } = clothOf(fighters[0].looks);
+  return (
+    <div
+      className={cx(s.half, s[side], fighters.length > 1 && s.two)}
+      style={{ "--dye": dye } as CSSProperties}
+    >
+      <div className={cx(cloth.cloth, s.cloth)}>
+        <Brush text={brush} className={s.brush} />
+        {fighters.map(({ looks }, i) => (
+          <Portrait key={i} of={looks} className={s.portrait} />
+        ))}
+        <p className={s.names}>
+          {fighters.map(({ name }, i) => (
+            <b key={i}>{name}</b>
+          ))}
+        </p>
+      </div>
+    </div>
+  );
+}

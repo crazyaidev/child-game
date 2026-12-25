@@ -1,52 +1,73 @@
 .head {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: clamp(16px, 3.6dvh, 32px) var(--gutter) 0;
+  gap: 4px;
+  min-height: 62px;
+  padding: 12px 20px 6px;
+}
+.head > button:first-child {
+  margin-left: -10px;
 }
 .head h2 {
   flex: 1;
-  font-size: clamp(24px, 3.6dvh, 32px);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  font-size: 25px;
+  font-stretch: 108%;
+  font-weight: 780;
+  line-height: 1.12;
   text-wrap: balance;
 }
+.bar {
+  flex: none;
+  padding: 0 20px 8px;
+}
 .page {
-  flex: 1;
+  flex: 0 1 auto;
+  display: grid;
+  gap: 18px;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(14px, 2.4dvh, 22px);
-  padding: clamp(10px, 2dvh, 18px) var(--gutter);
-  overflow: auto;
+  padding: 8px 20px 18px;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--ink-line) transparent;
+  scrollbar-color: var(--ink-soft) transparent;
 }
 .text {
-  max-width: 44ch;
-  color: var(--mist);
+  color: var(--ink-soft);
 }
 .actions {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 6px var(--gutter) clamp(18px, 3dvh, 28px);
+  gap: 8px;
+  padding: 12px 20px 20px;
 }
 .actions > button {
   flex: 1 1 auto;
 }
-.actions > :first-child {
-  flex-grow: 2;
+.actions > button:first-of-type {
+  flex-basis: 100%;
 }
-.actions > .status {
-  flex: 1 0 100%;
-  padding: 6px 0 2px;
+.status {
+  flex-basis: 100%;
 }
 
-@media (max-aspect-ratio: 1/1) {
+@media (max-height: 520px) {
+  .head {
+    min-height: 50px;
+    padding: 6px 16px 2px;
+  }
+  .head h2 {
+    font-size: 21px;
+  }
+  .page {
+    gap: 12px;
+    padding: 6px 16px 10px;
+  }
   .actions {
-    padding-bottom: 18px;
+    padding: 8px 16px 12px;
+  }
+  .actions > button:first-of-type {
+    flex-basis: auto;
   }
 }

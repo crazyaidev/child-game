@@ -4,7 +4,7 @@ import type { Seat, Settings } from "./online/messages";
 import type { RoomProblem } from "./online/rooms";
 import { creditsOf, NEW_SAVE, type Save } from "./save";
 import type { Hand } from "./sim/player";
-import type { Action, FighterId, ItemId, Mode, OutfitId, ShopTab, Tone } from "./types";
+import type { Action, FighterId, ItemId, MasterId, Mode, OutfitId, ShopTab, Tone } from "./types";
 
 /* What the game tells the interface. The game writes it, React reads it. */
 
@@ -13,18 +13,35 @@ export interface Receipt {
   total: number;
 }
 
+/** What you choose a fighter for. */
+export type Goal = "masters" | "men" | "training";
+
 export type Menu =
   | { kind: "title" }
-  | { kind: "setup" }
+  | { kind: "select"; goal: Goal }
+  /** The eight masters, with the seals you have. */
+  | { kind: "ladder"; picked: MasterId }
   | { kind: "controls"; from: Menu }
-  | { kind: "paused"; during: "fight" | "practice" | "online" }
+  | { kind: "paused"; during: Goal | "online" }
+  /** The end of a match against a master. */
+  | {
+      kind: "duel";
+      won: boolean;
+      master: MasterId;
+      wins: readonly [yours: number, theirs: number];
+      /** You have got this seal for the first time, or on a harder level than before. */
+      newSeal: boolean;
+      next: MasterId | null;
+      receipt: Receipt;
+    }
+  /** The wooden men. */
   | { kind: "won"; foe: string; next: Pick<Foe, "kind" | "name" | "tip">; receipt: Receipt }
   | { kind: "champion"; seconds: number; bestSeconds: number; bestCombo: number; receipt: Receipt }
   | { kind: "lost"; foe: string; tip: string; receipt: Receipt }
   | { kind: "shop"; tab: ShopTab; picked: ItemId }
   /** Playing with a friend, from finding each other to choosing fighters. */
   | { kind: "friend" }
-  /** The end of a match with a friend. `foe` is the last robot, and `wins` are yours and his. */
+  /** The end of a match with a friend. `foe` is the last wooden man, and `wins` are yours and his. */
   | {
       kind: "together";
       won: boolean;
@@ -48,20 +65,20 @@ export interface Contender {
   looks: OutfitId | FoeKind;
 }
 
-/** The portraits in assets/faces.webp, from left to right. */
-export type Mood = "calm" | "hurt" | "laughing" | "tired";
-
 /** One side of the fight display. */
 export interface SideState {
   name: string;
+  /** The same for a narrow screen. */
+  short: string;
   /** From 0 to 1. */
   hp: number;
-  /** From 0 to 100. Robots have none. */
-  honey: number | null;
-  /** What a fighter wears, for his face. Robots have a face of their own. */
-  outfit: OutfitId | null;
-  mood: Mood;
-  /** Rounds won against a friend. */
+  /** How full the bar for the super move is, from 0 to 100. Wooden men have none. */
+  power: number | null;
+  /** What a fighter wears, or which wooden man it is, for the portrait. */
+  looks: OutfitId | FoeKind | null;
+  /** The colour of this side. */
+  dye: string;
+  /** Rounds won against another player. */
   wins: number;
   /** Seconds until he is back on his feet, when his partner fights on without him. */
   backIn: number;
@@ -69,13 +86,16 @@ export interface SideState {
 
 export const NOBODY: SideState = {
   name: "",
+  short: "",
   hp: 1,
-  honey: null,
-  outfit: null,
-  mood: "calm",
+  power: null,
+  looks: null,
+  dye: "#8b9691",
   wins: 0,
   backIn: 0,
 };
+
+export type Device = "keys" | "pad" | "touch";
 
 export interface UiState {
   /** Why the game didn't start. */
@@ -89,20 +109,22 @@ export interface UiState {
   /** The other fighter, while he is on his way or when he didn't make it. */
   fetching: { fighter: FighterId; percent: number } | { fighter: FighterId; failed: true } | null;
   soundOn: boolean;
+  /** What you play with, so the right buttons are shown. */
+  device: Device;
 
   /** A round or practice is on, or its result is showing. */
   inRound: boolean;
   roundLabel: string;
   you: SideState;
-  /** Whoever is on the other side: a robot, or a friend. */
+  /** Whoever is on the other side: a wooden man, a master, or a friend. */
   foe: SideState;
   /** A friend on your side. */
   partner: SideState | null;
   mode: Mode;
-  /** Seconds left in a round between two friends. */
+  /** With padded practice gear, because the boy is in it. */
+  padded: boolean;
+  /** The clock of a round between two players. */
   clock: number;
-  /** Changes whenever the robot's face has to be drawn again. */
-  foeFace: string;
   bag: readonly Hand[];
   hand: Hand;
   ammo: Ammo;
@@ -174,14 +196,15 @@ export const INITIAL_UI: UiState = {
   shownCredits: creditsOf(NEW_SAVE),
   fetching: null,
   soundOn: true,
+  device: "keys",
   inRound: false,
   roundLabel: "",
   you: NOBODY,
   foe: NOBODY,
   partner: null,
   mode: "solo",
+  padded: false,
   clock: 0,
-  foeFace: "",
   bag: ["bare"],
   hand: "bare",
   ammo: {},

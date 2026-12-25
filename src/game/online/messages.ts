@@ -15,7 +15,7 @@ export interface Contestant {
   name: string;
   fighter: FighterId;
   outfit: OutfitId;
-  /** Only for fights against the robots. Friends play with soft toys. */
+  /** Only for fights against the wooden men. */
   gear: readonly GearId[];
 }
 

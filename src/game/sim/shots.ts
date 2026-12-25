@@ -1,18 +1,18 @@
-import type { Move } from "../data/moves";
+import type { Move, ShotKind } from "../data/moves";
 import { paintColour } from "../data/gear";
-import { boxHits, clamp, ease, FRAME, lerp, MAT_EDGE, sway } from "../math";
+import { boxHits, clamp, ease, FRAME, lerp, ARENA_EDGE, sway } from "../math";
 import type { Facing, GearId } from "../types";
 import type { Match } from "./match";
 import type { Player } from "./player";
 import type { Target } from "./target";
 
-/** Something in the air: a balloon or paint can, a big bubble or puff of foam, or a shower of small ones. */
+/** Something in the air: a cloth bag or a paint can, a puff of foam or a shower of it, or the air itself. */
 export interface Shot {
-  kind: "balloon" | "bubble" | "fizz";
+  kind: ShotKind;
   /** Who threw or blew it: a place in the match. */
   owner: number;
-  /** The gear it came from. */
-  gear: GearId;
+  /** The gear it came from. A gust needs none. */
+  gear: GearId | null;
   move: Move;
   age: number;
   life: number;
@@ -25,7 +25,7 @@ export interface Shot {
   vy: number;
   gravity: number;
   radius: number;
-  /** Picks its colour, and keeps bubbles from wobbling in step. */
+  /** Picks its colour, and keeps puffs of foam from wobbling in step. */
   hue: number;
   tint?: string;
   /** Skids along the floor instead of bursting on it. */
@@ -53,6 +53,10 @@ export class Shots {
     const { random, fx } = this.match;
     const target = this.match.opponentOf(player);
     const { facing } = player;
+    if (move.shot === "gust") {
+      this.blow(move, player);
+      return;
+    }
     const gear = player.hand as GearId;
     if (move.shot !== "fizz" || player.ammo[gear]! > 0) player.ammo[gear]!--;
     const [forward, up] = move.releaseFrom!;
@@ -77,7 +81,7 @@ export class Shots {
       hue: Math.floor(random.next() * 3) + player.attackCount,
     };
 
-    if (shot.kind === "bubble") {
+    if (shot.kind === "puff") {
       this.list.push({ ...shot, vx: facing * 1.5, radius: 0.04, life: 260 });
       return;
     }
@@ -104,6 +108,32 @@ export class Shots {
     this.list.push(shot);
   }
 
+  /** Wings beat, and the air strikes. There is only one gust of each fighter at a time. */
+  private blow(move: Move, { index, x, y, facing, attackCount }: Player) {
+    if (this.list.some((shot) => shot.kind === "gust" && shot.owner === index)) return;
+    const [forward, up] = move.releaseFrom!;
+    const from = x + facing * forward;
+    this.match.fx.sound("gust");
+    this.list.push({
+      kind: "gust",
+      owner: index,
+      gear: null,
+      move,
+      age: 0,
+      life: 70,
+      x: from,
+      y: y + up,
+      previousX: from,
+      previousY: y + up,
+      direction: facing,
+      vx: facing * 2,
+      vy: 0,
+      gravity: 0,
+      radius: 0.15,
+      hue: attackCount,
+    });
+  }
+
   step() {
     for (let i = this.list.length - 1; i >= 0; i--) {
       if (this.stepOne(this.list[i])) this.list.splice(i, 1);
@@ -118,7 +148,7 @@ export class Shots {
     shot.age++;
     shot.previousX = shot.x;
     shot.previousY = shot.y;
-    const over = shot.age > shot.life || Math.abs(shot.x) > MAT_EDGE + 0.45;
+    const over = shot.age > shot.life || Math.abs(shot.x) > ARENA_EDGE + 0.45;
     this.fly(shot, target);
 
     const r = shot.radius;
@@ -135,30 +165,31 @@ export class Shots {
         target.y + target.height,
       );
     if (met) {
-      if (shot.kind === "balloon") {
-        this.splash(shot, true);
+      if (shot.kind === "thrown") {
+        this.land(shot, true);
         target.takeHit(shot.move, owner, shot);
-      } else if (shot.kind === "fizz") {
+      } else if (shot.kind === "gust") target.takeHit(shot.move, owner, shot);
+      else if (shot.kind === "fizz") {
         this.pop(shot, 3);
         target.takeHit(shot.move, owner, shot);
-      } else if (target.burstsBubbles || shot.burst) this.pop(shot);
-      else target.trap(shot);
+      } else if (!target.bury || target.shakesOffFoam || shot.burst) this.pop(shot);
+      else target.bury(shot);
       return true;
     }
-    if (shot.burst) {
+    if (shot.burst && shot.kind !== "gust") {
       this.pop(shot);
       return true;
     }
-    if (shot.kind === "balloon" && shot.y < 0.035) {
-      this.splash(shot, false);
+    if (shot.kind === "thrown" && shot.y < 0.035) {
+      this.land(shot, false);
       return true;
     }
-    if (over && shot.kind !== "balloon") this.pop(shot, 3);
+    if (over && shot.kind !== "thrown" && shot.kind !== "gust") this.pop(shot, 3);
     return over;
   }
 
   private fly(shot: Shot, target: Target | null) {
-    if (shot.kind === "bubble") {
+    if (shot.kind === "puff") {
       // it drifts towards somebody's middle and grows
       const goal = target?.middle ?? 0.42;
       shot.vx = lerp(shot.vx, shot.direction * 0.66, 0.05);
@@ -178,17 +209,18 @@ export class Shots {
     }
   }
 
-  /** A balloon or can bursts. Next to somebody's feet, even a miss makes him wet. */
-  private splash(shot: Shot, hit: boolean) {
+  /** A bag drops, or a can bursts. Paint splashes: next to his feet, even a miss counts. */
+  private land(shot: Shot, hit: boolean) {
     const { match } = this;
     const { fx } = match;
-    if (shot.tint) {
-      fx.sound("splat");
-      fx.impact("paint", shot.x, Math.max(0.06, shot.y), 9, shot.tint);
-    } else {
-      fx.sound("splash");
-      fx.impact("drop", shot.x, Math.max(0.05, shot.y), 9);
+    const y = Math.max(0.05, shot.y);
+    if (!shot.tint) {
+      fx.sound("pad");
+      fx.impact("grain", shot.x, y, 6);
+      return;
     }
+    fx.sound("splat");
+    fx.impact("paint", shot.x, y, 9, shot.tint);
     const owner = match.players[shot.owner];
     const target = match.opponentOf(owner);
     if (hit || !target || target.y >= 0.1) return;
@@ -201,7 +233,6 @@ export class Shots {
         push: 0.3,
         lift: 0,
         low: true,
-        word: false,
         hitStop: 2,
         soak: 150,
       },
@@ -210,11 +241,10 @@ export class Shots {
     );
   }
 
-  /** A bubble or a puff of foam goes. */
-  pop({ x, y, gear }: Pick<Shot, "x" | "y" | "gear">, bits = 7) {
+  /** A puff of foam falls apart. */
+  pop({ x, y }: Pick<Shot, "x" | "y">, bits = 7) {
     const { fx } = this.match;
-    const foam = gear === "foam";
-    fx.impact(foam ? "foam" : "soap", x, y, bits);
-    fx.sound(foam ? "pff" : "pop");
+    fx.impact("foam", x, y, bits);
+    fx.sound("pff");
   }
 }

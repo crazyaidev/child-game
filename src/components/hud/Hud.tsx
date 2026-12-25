@@ -1,32 +1,29 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ROUNDS_TO_WIN } from "@/game/sim/match";
 import type { SideState } from "@/game/ui-state";
+import cloth from "../cloth/cloth.module.css";
 import { useGame, useUi } from "../game-context";
-import { cx } from "../ui/class-names";
 import { IconButton } from "../ui/Button";
+import { cx } from "../ui/class-names";
 import { Face } from "../ui/pictures";
 import { SoundButton } from "../ui/SoundButton";
 import { useCoarsePointer } from "../use-coarse-pointer";
 import { Callouts } from "./Callouts";
-import { FoeFace } from "./FoeFace";
 import { GearSlots } from "./GearSlots";
 import { HeldNotice } from "./HeldNotice";
 import s from "./Hud.module.css";
 import { KeyGuide } from "./KeyGuide";
 import { TouchControls } from "./TouchControls";
 
-/** Everything round the edges while a round or practice is on. */
+/** Everything round the edges while a round or training is on. */
 export function Hud() {
   const showing = useUi((state) => state.inRound && state.menu === null);
   const thumbs = useCoarsePointer();
   if (!showing) return null;
   return (
     <>
-      <div className={s.hud}>
-        <div>
-          <You thumbs={thumbs} />
-          <Partner />
-        </div>
+      <div className={s.top}>
+        <You />
         <Middle />
         <Foe />
       </div>
@@ -35,97 +32,122 @@ export function Hud() {
       {thumbs ? (
         <TouchControls />
       ) : (
-        <>
-          <GearSlots />
+        <div className={s.bottom}>
+          <div>
+            <GearSlots />
+            <YourPower hint="Super ready, press Space" />
+          </div>
           <KeyGuide />
-        </>
+          <TheirPower />
+        </div>
+      )}
+      {thumbs && (
+        <div className={s.thin}>
+          <YourPower hint="" />
+          <TheirPower />
+        </div>
       )}
     </>
   );
 }
 
-function You({ thumbs }: { thumbs: boolean }) {
+function You() {
   const you = useUi((state) => state.you);
+  const partner = useUi((state) => state.partner);
   return (
-    <Plate {...you} side="left">
-      <Honey amount={you.honey ?? 0} hint={thumbs ? "Super ready" : "Super ready, press Space"} />
-      <Wins won={you.wins} />
-    </Plate>
+    <div>
+      <Side {...you} />
+      {partner && (
+        <Side {...partner} partner>
+          {partner.backIn > 0 && <span>Back in {partner.backIn} s</span>}
+        </Side>
+      )}
+    </div>
   );
 }
 
 function Foe() {
   const foe = useUi((state) => state.foe);
-  return (
-    <Plate {...foe} side="right">
-      {foe.honey !== null && <Honey amount={foe.honey} hint="Super ready" />}
-      <Wins won={foe.wins} />
-    </Plate>
-  );
+  return <Side {...foe} right />;
 }
 
-/** A friend who fights next to you, on a smaller plate under yours. */
-function Partner() {
-  const partner = useUi((state) => state.partner);
-  if (!partner) return null;
-  return (
-    <Plate {...partner} side="partner">
-      {partner.backIn > 0 && <span className={s.back}>Back in {partner.backIn} s</span>}
-    </Plate>
-  );
-}
-
-/** A face on a foam tile, whose knob plugs into the health bar. */
-function Plate({
-  side,
+/** Somebody's health, on a strip of his own cloth. It runs out from the edge of the screen towards the middle. */
+function Side({
   name,
+  short,
   hp,
-  outfit,
-  mood,
+  looks,
+  dye,
+  wins,
+  right,
+  partner,
   children,
-}: SideState & { side: "left" | "right" | "partner"; children?: ReactNode }) {
-  const style = { transform: `scaleX(${hp})` };
+}: SideState & { right?: boolean; partner?: boolean; children?: ReactNode }) {
+  const left = { transform: `scaleX(${hp})` };
   return (
-    <div className={cx(s.plate, side === "right" && s.mirrored, side === "partner" && s.partner)}>
-      <div className={s.tile}>{outfit ? <Face outfit={outfit} mood={mood} /> : <FoeFace />}</div>
+    <div
+      className={cx(s.side, right && s.right, partner && s.partner)}
+      style={{ "--dye": dye } as CSSProperties}
+    >
+      <div className={cx(cloth.cloth, s.face)}>{looks && <Face of={looks} />}</div>
       <div className={s.info}>
-        <b className={s.name}>{name}</b>
         <div className={s.hp}>
-          <div>
-            {/* the pale bar follows a little later, so you see what a hit took */}
-            <i className={s.lost} style={style} />
-            <i className={cx(s.fill, hp < 0.3 && s.low)} style={style} />
-          </div>
+          {/* the pale strip follows a little later, so you see what a hit took */}
+          <i className={s.lost} style={left} />
+          <i className={cx(s.left, hp < 0.3 && s.low)} style={left} />
         </div>
-        <div className={s.below}>{children}</div>
+        <div className={s.under}>
+          <b>
+            <span>{name}</span>
+            <span aria-hidden>{short}</span>
+          </b>
+          {children}
+          {!partner && <Wins won={wins} />}
+        </div>
       </div>
     </div>
   );
 }
 
-/** Fills with every hit. A full one is a super move. */
-function Honey({ amount, hint }: { amount: number; hint: string }) {
-  const full = amount >= 100;
-  return (
-    <div className={cx(s.honey, full && s.full)}>
-      <div>
-        <i style={{ transform: `scaleX(${amount / 100})` }} />
-      </div>
-      {full && <span>{hint}</span>}
-    </div>
-  );
-}
-
-/** Rounds won against a friend, as pieces that are plugged in one after the other. */
+/** Rounds won, as red stamps. */
 function Wins({ won }: { won: number }) {
   const versus = useUi((state) => state.mode === "versus");
   if (!versus) return null;
   return (
     <span className={s.wins} role="img" aria-label={`${won} rounds won`}>
-      {Array.from({ length: ROUNDS_TO_WIN }, (_, i) => (
-        <i key={i} className={cx(i < won && s.won)} />
-      ))}
+      {Array.from({ length: ROUNDS_TO_WIN }, (_, i) =>
+        i < won ? (
+          <span key={i} className={cx(cloth.seal, s.won)}>
+            勝
+          </span>
+        ) : (
+          <i key={i} />
+        ),
+      )}
     </span>
+  );
+}
+
+function YourPower({ hint }: { hint: string }) {
+  const amount = useUi((state) => state.you.power ?? 0);
+  return <Power amount={amount} hint={hint} />;
+}
+
+function TheirPower() {
+  const amount = useUi((state) => state.foe.power);
+  return amount === null ? <div /> : <Power amount={amount} hint="" right />;
+}
+
+/** Fills with every hit, given or guarded. A full one is a super move. */
+function Power({ amount, hint, right }: { amount: number; hint: string; right?: boolean }) {
+  const full = amount >= 100;
+  return (
+    <div className={cx(s.power, right && s.mirrored, full && s.full)}>
+      {full && hint && <b>{hint}</b>}
+      <div>
+        <i style={{ transform: `scaleX(${amount / 100})` }} />
+      </div>
+    </div>
   );
 }
 
@@ -135,8 +157,10 @@ function Middle() {
   const clock = useUi((state) => (state.mode === "versus" ? state.clock : null));
   return (
     <div className={s.middle}>
-      {clock !== null && <b className={cx(s.clock, clock <= 10 && s.hurry)}>{clock}</b>}
-      <span className={cx(s.round, clock !== null && s.minor)}>{label}</span>
+      <div className={s.tag}>
+        {clock !== null && <b className={cx(clock <= 10 && s.hurry)}>{clock}</b>}
+        <span>{label}</span>
+      </div>
       <div className={s.buttons}>
         <IconButton
           icon="pause"
@@ -147,7 +171,7 @@ function Middle() {
             game.pause();
           }}
         />
-        <SoundButton className={s.sound} />
+        <SoundButton />
       </div>
     </div>
   );

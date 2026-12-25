@@ -1,19 +1,19 @@
 .purse {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 18px;
+  gap: 7px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.purse b {
-  font-weight: 700;
-}
+/* a coin with a square hole, as they were strung on cords */
 .coin {
-  display: inline-block;
   flex: none;
-  width: 1.2em;
-  height: 1.2em;
-  border: 0.22em solid var(--yellow-deep);
+  display: inline-block;
+  width: 1.15em;
+  vertical-align: -0.22em;
+  aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--yellow);
+  background:
+    linear-gradient(var(--hole, var(--mist)) 0 0) center / 30% 30% no-repeat,
+    radial-gradient(circle, #c98d2b 46%, #efc674 50% 58%, #b67c22 63%);
 }

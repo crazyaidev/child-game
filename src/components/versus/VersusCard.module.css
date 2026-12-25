@@ -1,180 +1,188 @@
+/* The curtains take 360 ms to close and 340 ms to open: see game/card-doors.ts. */
 .card {
-  --knob: clamp(90px, 18dvh, 150px);
   position: absolute;
-  z-index: 4;
+  z-index: 40;
   inset: 0;
   overflow: hidden;
+  color: #fff;
 }
 .half {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 50%;
-  background: var(--face) var(--grain);
-  animation: 0.34s cubic-bezier(0.3, 1.25, 0.5, 1) backwards;
+  top: 0;
+  bottom: 0;
+  width: 53%;
+  filter: drop-shadow(0 0 22px rgb(10 14 15 / 0.45));
 }
 .left {
-  --face: var(--blue);
-  z-index: 1;
-  animation-name: from-left;
+  left: 0;
+  animation: from-left 0.36s cubic-bezier(0.5, 0, 0.4, 1);
 }
 .right {
-  --face: var(--red);
-  left: 50%;
-  animation-name: from-right;
+  right: 0;
+  animation: from-right 0.36s cubic-bezier(0.5, 0, 0.4, 1);
 }
-/* the seam: knobs of the left half in the right one */
-.left::after {
-  content: "";
+.cloth {
   position: absolute;
-  inset: 0 auto 0 calc(100% - 1px);
-  width: calc(var(--knob) / 3);
-  background: var(--face);
-  mask: var(--knobs-right) 0 50% / 100% var(--knob) repeat-y;
+  inset: 0;
+}
+/* the seam between them leans */
+.left .cloth {
+  clip-path: polygon(0 0, 100% 0, 88.7% 100%, 0 100%);
+}
+.right .cloth {
+  clip-path: polygon(11.3% 0, 100% 0, 100% 100%, 0 100%);
+}
+.brush {
+  position: absolute;
+  top: 5%;
+  left: 6%;
+  color: rgb(255 255 255 / 0.93);
+  font-size: min(20.5dvh, 13vw);
+}
+.right .brush {
+  right: 6%;
+  left: auto;
 }
 .portrait {
   position: absolute;
+  right: 9%;
   bottom: 0;
-  left: 50%;
   width: auto;
-  height: min(88%, 74vw);
+  height: 82%;
   max-width: none;
-  translate: -50% 0;
+  filter: drop-shadow(0 6px 14px rgb(10 14 15 / 0.4));
 }
-.turned {
+.right .portrait {
+  right: auto;
+  left: 9%;
   scale: -1 1;
 }
-/* two friends: you in front, the other one looks over your shoulder */
 .two .portrait {
-  height: min(78%, 62vw);
+  right: 30%;
+  height: 70%;
 }
-.two .portrait:nth-of-type(1) {
-  z-index: 1;
-  left: 33%;
-}
-.two .portrait:nth-of-type(2) {
-  left: 68%;
+.two .portrait + .portrait {
+  right: 4%;
+  height: 62%;
 }
 .names {
   position: absolute;
-  z-index: 1;
-  bottom: clamp(20px, 6dvh, 60px);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.left .names {
-  left: clamp(16px, 4vw, 64px);
-  right: 8px;
+  bottom: clamp(70px, 14dvh, 120px);
+  left: 6%;
+  display: grid;
+  gap: 2px;
+  text-shadow: 0 2px 10px rgb(10 14 15 / 0.55);
 }
 .right .names {
-  right: clamp(16px, 4vw, 64px);
+  right: 6%;
+  left: auto;
+  text-align: right;
 }
 .names b {
-  padding: 0.18em 0.45em 0.24em;
-  border-radius: 10px;
-  background: var(--ink);
-  font: 400 clamp(20px, 3.5vw, 52px) / 1.1 var(--font-shout);
-}
-.two .names b {
-  font-size: clamp(16px, 2.4vw, 36px);
+  font-size: clamp(24px, 4.3vw, 62px);
+  font-stretch: 112%;
+  font-weight: 850;
+  letter-spacing: -0.015em;
+  line-height: 1.02;
 }
 .text {
   position: absolute;
-  z-index: 2;
-  top: clamp(16px, 5dvh, 48px);
+  bottom: clamp(14px, 4dvh, 38px);
   left: 50%;
-  translate: -50% 0;
-  padding: 6px 18px 7px;
-  border-radius: 8px;
-  background: var(--yellow);
-  color: var(--ink);
-  font-size: clamp(16px, 2.6dvh, 22px);
-  font-weight: 800;
+  padding: 10px 44px 11px 34px;
+  font-size: clamp(16px, 2vw, 24px);
+  font-weight: 700;
   white-space: nowrap;
-  animation: appear 0.2s 0.3s backwards;
+  translate: -50%;
+  animation: write 0.2s 0.36s backwards;
+}
+.text i {
+  position: absolute;
+  inset: -6px -40px -6px -6px;
+  color: var(--ink);
+}
+.text span {
+  position: relative;
 }
 @keyframes from-left {
   from {
-    translate: -120% 0;
+    translate: -100%;
   }
 }
 @keyframes from-right {
   from {
-    translate: 120% 0;
+    translate: 100%;
   }
 }
-@keyframes appear {
+@keyframes write {
   from {
     opacity: 0;
+    clip-path: inset(0 100% 0 0);
   }
 }
-
-.opening .half {
-  transition: translate 0.32s cubic-bezier(0.6, 0, 0.8, 0.4);
-}
 .opening .left {
-  translate: -120% 0;
+  animation: to-left 0.34s cubic-bezier(0.6, 0, 0.7, 0.4) forwards;
 }
 .opening .right {
-  translate: 120% 0;
+  animation: to-right 0.34s cubic-bezier(0.6, 0, 0.7, 0.4) forwards;
 }
 .opening .text {
   opacity: 0;
+  animation: none;
+}
+@keyframes to-left {
+  to {
+    translate: -104%;
+  }
+}
+@keyframes to-right {
+  to {
+    translate: 104%;
+  }
 }
 
-/* upright: one above the other */
+/* on an upright screen, one hangs above the other */
 @media (max-aspect-ratio: 1/1) {
   .half {
-    inset: 0 0 auto;
-    width: auto;
-    height: 50%;
+    width: 100%;
+    height: 53%;
   }
   .left {
-    top: 50%;
-    animation-name: from-below;
+    top: 0;
+    bottom: auto;
   }
   .right {
-    left: 0;
-    animation-name: from-above;
+    top: auto;
+    bottom: 0;
   }
-  .left::after {
-    inset: auto 0 calc(100% - 1px);
-    width: auto;
-    height: calc(var(--knob) / 3);
-    mask: var(--knobs-top) 50% 0 / var(--knob) 100% repeat-x;
+  .left .cloth {
+    clip-path: polygon(0 0, 100% 0, 100% 88.7%, 0 100%);
   }
-  .left .portrait {
-    left: 36%;
+  .right .cloth {
+    clip-path: polygon(0 11.3%, 100% 0, 100% 100%, 0 100%);
+  }
+  .portrait {
+    right: 0;
+    height: 86%;
   }
   .right .portrait {
-    left: 64%;
+    left: 0;
+    bottom: 0;
+  }
+  .brush {
+    top: 7%;
+    font-size: 11dvh;
+  }
+  .right .brush {
+    top: 18%;
+  }
+  .names {
+    bottom: 13%;
+  }
+  .right .names {
+    bottom: 76px;
   }
   .names b {
-    font-size: 26px;
-  }
-  .two .names b {
-    font-size: 18px;
-  }
-  .text {
-    top: calc(50% + var(--knob) / 3);
-    left: auto;
-    right: 16px;
-    translate: none;
-  }
-  .opening .left {
-    translate: 0 120%;
-  }
-  .opening .right {
-    translate: 0 -120%;
-  }
-  @keyframes from-below {
-    from {
-      translate: 0 120%;
-    }
-  }
-  @keyframes from-above {
-    from {
-      translate: 0 -120%;
-    }
+    font-size: 30px;
   }
 }

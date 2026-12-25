@@ -1,14 +1,14 @@
-import { CODE_LENGTH, cleanCode } from "@/game/online/rooms";
-import { LetterTiles } from "../foam/LetterTiles";
+import { cleanCode } from "@/game/online/rooms";
 import s from "./CodeField.module.css";
+import { CodeTiles } from "./CodeTiles";
 
-/** The letters of a room code, on one foam tile each. A whole invitation link can be pasted as well. */
+/** Where you enter a room code, one letter on each tile. A whole invitation link can be pasted as well. */
 export function CodeField({ code, onChange }: { code: string; onChange: (code: string) => void }) {
   return (
     <label className={s.field}>
       <span className={s.label}>Got a code? Enter it here</span>
       <span className={s.tiles}>
-        <LetterTiles hidden text={code.padEnd(CODE_LENGTH)} filled={code.length} />
+        <CodeTiles hidden code={code} />
         <input
           value={code}
           onChange={({ target }) => onChange(cleanCode(target.value.split("room=").pop()!))}

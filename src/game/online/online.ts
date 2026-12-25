@@ -1,5 +1,6 @@
 import type { Game } from "../game";
-import { Match } from "../sim/match";
+import { FIGHTERS } from "../data/fighters";
+import { toldApart } from "../data/outfits";
 import type { FighterId } from "../types";
 import { NOT_ONLINE, type OnlineProblem, type OnlineState } from "../ui-state";
 import { RULES } from "../sim/rules";
@@ -41,7 +42,6 @@ export class Online {
   private trying = new AbortController();
   /** What your friend knows about you. */
   private told: Seat | null = null;
-  private readonly loaded = new Set<FighterId>();
   private matches = 0;
   private stuckSince = 0;
 
@@ -64,6 +64,10 @@ export class Online {
   /** You and a friend are connected. */
   get together() {
     return this.connection !== null;
+  }
+
+  get friend() {
+    return this.state.friend;
   }
 
   get friendName() {
@@ -178,7 +182,6 @@ export class Online {
     this.connection = connection;
     this.told = null;
     this.matches = 0;
-    this.loaded.add(game.save.fighter);
     this.set({
       stage: "together",
       problem: null,
@@ -235,7 +238,6 @@ export class Online {
     const { game, told } = this;
     const { fighter, kit, name } = game.save;
     const { wears: outfit, carries: gear } = kit[fighter];
-    this.loaded.add(fighter);
     const looksNew = told?.fighter !== fighter || told.outfit !== outfit;
     if (looksNew) this.set({ ready: false });
     const seat: Seat = {
@@ -245,7 +247,7 @@ export class Online {
       gear,
       ready: this.state.ready,
       away: game.paused || document.hidden,
-      loaded: [...this.loaded],
+      loaded: game.library.loaded,
     };
     if (JSON.stringify(seat) === JSON.stringify(told)) return;
     this.told = seat;
@@ -266,7 +268,7 @@ export class Online {
     this.startWhenReady();
   };
 
-  /** Downloads whoever your friend has picked. Unless a match is on, you both come onto the mat. */
+  /** Downloads whoever your friend has picked. Unless a match is on, you both step onto the platform. */
   private async gather() {
     const { game, connection } = this;
     const { friend } = this.state;
@@ -282,7 +284,6 @@ export class Online {
     }
     if (this.connection !== connection) return;
     this.set({ fetching: null });
-    this.loaded.add(fighter);
     this.tellFriend();
     this.startWhenReady();
     // he may have picked somebody else in the meantime
@@ -298,22 +299,15 @@ export class Online {
     const looks = players.map(({ fighter, outfit }) => `${fighter} ${outfit}`).join();
     if (looks === this.shown) return;
     this.shown = looks;
-    const match = new Match({
-      mode: "versus",
-      fighters: players.map(({ fighter }) => fighter),
-      level: 1,
-      random: game.random,
-      effects: game.effects,
-    });
-    match.setUp(0, [["bare"], ["bare"]]);
-    match.setPhase("title");
-    game.enter(
-      match,
+    const [host, guest] = players;
+    game.standOpposite(
+      [host.fighter, guest.fighter],
       this.me,
-      players.map(({ outfit }) => outfit),
+      toldApart(host.outfit, guest.outfit),
+      FIGHTERS[host.fighter].home,
     );
   }
-  /** Who stands on the mat now, while you both choose. */
+  /** Who stands there now, while you both choose. */
   private shown = "";
 
   private inOrder<T>(yours: T, theirs: T): readonly [host: T, guest: T] {
@@ -328,8 +322,9 @@ export class Online {
     if (!host || !ready || !friend?.ready || !told || !connection) return;
     const everybodyHas = (id: FighterId) => told.loaded.includes(id) && friend.loaded.includes(id);
     if (!everybodyHas(told.fighter) || !everybodyHas(friend.fighter)) return;
-    const contestant = ({ name, fighter, outfit, gear }: Seat): Contestant => {
-      return { name, fighter, outfit, gear };
+    const outfits = toldApart(told.outfit, friend.outfit);
+    const contestant = ({ name, fighter, gear }: Seat, i: number): Contestant => {
+      return { name, fighter, outfit: outfits[i], gear };
     };
     this.start({
       ...settings,
@@ -337,7 +332,7 @@ export class Online {
       seed: Math.floor(game.random.next() * 0x7fffffff),
       round: 0,
       wins: [0, 0],
-      players: this.inOrder(contestant(told), contestant(friend)),
+      players: [contestant(told, 0), contestant(friend, 1)],
     });
   }
 

@@ -1,9 +1,10 @@
 .problem {
   display: flex;
+  align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--red-deep);
+  background: var(--cinnabar);
+  color: #fff;
   font-weight: 600;
   line-height: 1.35;
 }

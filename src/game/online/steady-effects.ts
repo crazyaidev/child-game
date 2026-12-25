@@ -64,14 +64,18 @@ export class SteadyEffects implements Effects {
   sound: Effects["sound"] = (id) => this.once(id, () => this.live.sound(id));
   burst: Effects["burst"] = (...a) => this.once("burst", () => this.live.burst(...a));
   dust: Effects["dust"] = (...a) => this.once("dust", () => this.live.dust(...a));
-  nuts: Effects["nuts"] = (...a) => this.once("nuts", () => this.live.nuts(...a));
+  splinters: Effects["splinters"] = (...a) => {
+    this.once("splinters", () => this.live.splinters(...a));
+  };
   impact: Effects["impact"] = (...a) => this.once(`impact ${a[0]}`, () => this.live.impact(...a));
   emit: Effects["emit"] = (...a) => this.once(`emit ${a[0]}`, () => this.live.emit(...a));
-  // whatever is written on it, one hit makes one star
-  word: Effects["word"] = (...a) => this.once("word", () => this.live.word(...a));
   shake: Effects["shake"] = (amount) => this.once("shake", () => this.live.shake(amount));
-  cheer: Effects["cheer"] = (joy) => this.once("cheer", () => this.live.cheer(joy));
+  stir: Effects["stir"] = (force) => this.once("stir", () => this.live.stir(force));
   say: Effects["say"] = (...a) => this.once(`say ${a[0]}`, () => this.live.say(...a));
+
+  spotlight: Effects["spotlight"] = (...a) => {
+    this.once(`spotlight ${a[0]}`, () => this.live.spotlight(...a));
+  };
 
   announce: Effects["announce"] = (...a) => {
     const { step } = this;

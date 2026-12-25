@@ -1,16 +1,13 @@
 import * as THREE from "three";
-import { balloonColour, paintColour } from "../data/gear";
+import { bagColour, paintColour } from "../data/gear";
 import type { Move } from "../data/moves";
 import type { Actor } from "../fighter/actor";
 import { clamp, lerp, PI } from "../math";
-import type { SoftBody } from "../physics/soft-body";
 import { hoop, matte, put, span, vec } from "../scene/parts";
 import { cordOut } from "../sim/cord";
 import type { Hand } from "../sim/player";
-import type { Facing, GearId } from "../types";
+import type { GearId } from "../types";
 import * as models from "./models";
-
-const SOFT = ["pillow", "noodle"] as const;
 
 /** Shows what a fighter holds. */
 export class GearView {
@@ -20,20 +17,21 @@ export class GearView {
   private readonly gripPalm = vec();
 
   private readonly hand = new THREE.Group();
-  private readonly soft: Record<(typeof SOFT)[number], SoftBody>;
   /** Gear that stays in his hand, by what it is. */
-  private readonly rigid: Partial<Record<GearId, THREE.Group>>;
-  private readonly hammer = models.squeakyHammer();
+  private readonly held: Partial<Record<GearId, THREE.Group>>;
+  private readonly shield = models.kickShield();
+  private readonly fan = models.practiceFan();
   private readonly sledge = models.sledgehammer();
   private readonly tape = models.tapeMeasure();
   private readonly extinguisher = models.fireExtinguisher();
-  private readonly yoyo = models.yoyo();
-  private readonly yoyoLoop: THREE.Mesh;
-  private readonly balloon = models.waterBalloon();
+  private readonly rope = models.ropeBall();
+  private readonly ropeLoop: THREE.Mesh;
+  private readonly bag = models.throwingBag();
   private readonly can = models.paintCan();
   private readonly cordEnd = vec();
-  private facing: Facing = 1;
   private reelTurn = 0;
+  /** How far the fan is open. */
+  private fanOpen = 0;
   /** 0 is put away, 1 is out. */
   private out = 1;
   private wasAway = false;
@@ -42,11 +40,12 @@ export class GearView {
 
   constructor(private readonly actor: Actor) {
     const { scene } = actor.game.stage;
-    this.soft = { pillow: models.pillow(scene), noodle: models.noodle(scene) };
-    this.rigid = {
-      hammer: this.hammer.group,
-      bubble: models.bubbleWand(),
-      balloon: this.balloon.group,
+    this.held = {
+      stick: models.shortStick(),
+      staff: models.practiceStaff(),
+      shield: this.shield,
+      bags: this.bag.group,
+      fan: this.fan.group,
       pan: models.fryingPan(),
       bat: models.baseballBat(),
       sledge: this.sledge.group,
@@ -54,27 +53,27 @@ export class GearView {
       paint: this.can.group,
       foam: this.extinguisher.group,
     };
-    this.balloon.group.position.y = 0.052;
+    this.bag.group.position.y = 0.046;
     this.can.body!.position.set(-0.006, 0.058, 0.016);
-    for (const group of Object.values(this.rigid)) {
+    for (const group of Object.values(this.held)) {
       group.visible = false;
       this.hand.add(group);
     }
-    this.yoyoLoop = put(
+    this.ropeLoop = put(
       this.hand,
       hoop(0.0125, 0.0026),
-      matte("#e4523f"),
+      matte("#b99a63"),
       [0.008, 0.012, 0.012],
       1,
       [0.3, 0.9, 0],
     );
 
     const { blade, hook } = this.tape;
-    for (const object of [this.yoyo.group, this.yoyo.string, this.yoyoLoop, blade, hook]) {
+    for (const object of [this.rope.group, this.rope.string, this.ropeLoop, blade, hook]) {
       object.visible = false;
       object.castShadow = object.receiveShadow = true;
     }
-    scene.add(this.yoyo.group, this.yoyo.string, blade, hook);
+    scene.add(this.rope.group, this.rope.string, blade, hook);
 
     // gear stands along the thumb, a little towards the fingers
     const up = THUMB.clone()
@@ -93,9 +92,8 @@ export class GearView {
 
   /** Nobody is holding anything. */
   hide() {
-    for (const id of SOFT) this.soft[id].show(false);
-    const { group, string } = this.yoyo;
-    for (const object of [group, string, this.yoyoLoop, this.tape.blade, this.tape.hook]) {
+    const { group, string } = this.rope;
+    for (const object of [group, string, this.ropeLoop, this.tape.blade, this.tape.hook]) {
       object.visible = false;
     }
   }
@@ -107,45 +105,43 @@ export class GearView {
   }
 
   /** The part of the gear that draws a trail: from its middle to its tip. */
-  tip(hand: Hand, length: number, from: THREE.Vector3, to: THREE.Vector3) {
-    const soft = this.soft[hand as keyof typeof this.soft];
-    if (soft) {
-      from.copy(soft.pointAt(0.45));
-      to.copy(soft.pointAt(1));
-      return;
-    }
+  tip(length: number, from: THREE.Vector3, to: THREE.Vector3) {
     from.copy(this.gripAt).addScaledVector(this.gripUp, length * 0.5);
     to.copy(this.gripAt).addScaledVector(this.gripUp, length);
   }
 
-  /** @param seconds real time, so soft toys keep wobbling through a hit */
   update(seconds: number, alpha: number) {
-    const { player, facing } = this.actor;
+    const { player } = this.actor;
     const { hand } = player;
     const move = player.state === "attack" ? player.move : null;
     const size = this.sizeInHand(seconds);
     const shown = size > 0.02;
     this.findGrip();
 
-    if (this.facing !== facing) {
-      this.facing = facing;
-      for (const id of SOFT) this.soft[id].mirror();
-    }
-    for (const id of SOFT) {
-      const held = shown && hand === id;
-      this.soft[id].show(held);
-      if (held) this.soft[id].update(this.gripAt, this.gripUp, this.gripPalm, seconds, size);
-    }
-    for (const [id, group] of Object.entries(this.rigid)) {
+    for (const [id, group] of Object.entries(this.held)) {
       group.visible = shown && hand === id;
-      group.scale.setScalar(Math.max(0.01, size));
+      group.scale.setScalar(Math.max(0.01, size * this.fits));
     }
     this.turnHead(hand, move, seconds);
     if (hand === "paint") this.can.colour.set(paintColour(player.ammo.paint!));
-    if (hand === "balloon") this.balloon.colour.set(balloonColour(player.ammo.balloon!));
+    if (hand === "bags") this.bag.colour.set(bagColour(player.ammo.bags!));
+    if (hand === "fan") this.openFan(move, seconds);
     if (hand === "foam") this.blowFoam(move);
     this.drawTape(shown && hand === "tape", size, move, alpha);
-    this.drawYoyo(shown && hand === "yoyo", size, move, seconds, alpha);
+    this.drawRope(shown && hand === "ropeball", size, move, seconds, alpha);
+  }
+
+  /** Grown-ups practise with bigger sticks. */
+  private get fits() {
+    const { gear, tall } = this.actor.player.fighter;
+    return gear === "stick" || gear === "pan" ? 1 : clamp(tall[0] / 0.68, 1.1, 1.4);
+  }
+
+  /** It snaps open for a gust, and folds up to rap like a stick. */
+  private openFan(move: Move | null, seconds: number) {
+    const wanted = !move ? 0.82 : move.shot ? 1 : 0;
+    this.fanOpen = lerp(this.fanOpen, wanted, 1 - Math.exp(-seconds * (move ? 34 : 9)));
+    this.fan.open(this.fanOpen);
   }
 
   /** It springs open when he takes it out, and when there is something to throw again. */
@@ -176,19 +172,20 @@ export class GearView {
 
   /** The business end always leads. */
   private turnHead(hand: Hand, move: Move | null, seconds: number) {
-    const turn = (group: THREE.Object3D, swings: RegExp) => {
-      const wanted = move && swings.test(move.clip) ? PI / 2 : 0;
+    const turn = (group: THREE.Object3D, swings: RegExp, idle = 0) => {
+      const wanted = !move ? idle : swings.test(move.clip) ? idle || PI / 2 : 0;
       group.rotation.y = lerp(group.rotation.y, wanted, 1 - Math.exp(-seconds * 22));
     };
-    if (hand === "hammer") turn(this.hammer.head, /Swing/);
+    // the face of the shield looks at whoever it is held against
+    if (hand === "shield") turn(this.shield, /^(?!.*Swing)/, -PI / 2);
     else if (hand === "sledge") turn(this.sledge.head, /Swing/);
-    else if (hand === "pan") turn(this.rigid.pan!, /Smash/);
+    else if (hand === "pan") turn(this.held.pan!, /Smash/);
   }
 
   private blowFoam(move: Move | null) {
     const { player, facing, game } = this.actor;
     const { particles, random, match } = game;
-    if (move?.shot !== "bubble" || match.hitStop > 0) return;
+    if (move?.shot !== "puff" || match.hitStop > 0) return;
     const blows = player.frame >= move.releaseAt! - 2 && player.frame < move.releaseAt! + 9;
     if (!blows) return;
     this.extinguisher.nozzle.getWorldPosition(spot);
@@ -252,15 +249,15 @@ export class GearView {
     hook.quaternion.copy(blade.quaternion);
   }
 
-  private drawYoyo(
+  private drawRope(
     shown: boolean,
     size: number,
     move: Move | null,
     seconds: number,
     alpha: number,
   ) {
-    const { group, reel, string } = this.yoyo;
-    group.visible = string.visible = this.yoyoLoop.visible = shown;
+    const { group, reel, string } = this.rope;
+    group.visible = string.visible = this.ropeLoop.visible = shown;
     if (!shown) return;
     const { player, facing, clock, game } = this.actor;
     const out = this.outNow(move, alpha);
@@ -281,7 +278,7 @@ export class GearView {
     group.position.lerp(this.cordEnd, jump ? 1 : 1 - Math.exp(-seconds * 26));
     group.scale.setScalar(Math.max(0.01, size));
     reel.rotation.z = -this.reelTurn;
-    span(string, this.gripAt, group.position, 0.003);
+    span(string, this.gripAt, group.position, 0.0042);
   }
 }
 

@@ -8,12 +8,19 @@ import type { Hand } from "@/game/sim/player";
 import { Random } from "@/game/sim/random";
 
 export const BAGS: readonly Hand[][] = [
-  ["bare", "pillow", "yoyo", "balloon"],
+  ["bare", "stick", "ropeball", "bags"],
   ["bare", "bat", "tape", "foam"],
 ];
 
 /** How often somebody who mashes the keys presses each of them. */
-const OFTEN: Partial<Record<string, number>> = { punch: 0.06, kick: 0.05, up: 0.012, super: 0.01 };
+const OFTEN: Partial<Record<string, number>> = {
+  lightPunch: 0.05,
+  lightKick: 0.04,
+  up: 0.012,
+  special: 0.015,
+  throw: 0.008,
+  super: 0.01,
+};
 
 /** Presses keys at random: holds them for a while, lets go, and now and then takes something else out of his bag. */
 export class Masher {
@@ -33,10 +40,10 @@ export class Masher {
         if (random.next() < 0.06) this.held &= ~bit;
       } else if (random.next() < (OFTEN[action] ?? 0.02)) {
         this.held |= bit;
-        bits |= bit << 8;
+        bits |= bit << ACTIONS.length;
       }
     });
-    if (random.next() < 0.004) bits |= (1 + Math.floor(random.next() * 6)) << 16;
+    if (random.next() < 0.004) bits |= (1 + Math.floor(random.next() * 6)) << (2 * ACTIONS.length);
     return bits | this.held;
   }
 }

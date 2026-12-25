@@ -1,0 +1,36 @@
+.rows button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0.36em 14px;
+  font-size: clamp(17px, 2.7dvh, 21px);
+  font-weight: 620;
+  line-height: 1.25;
+}
+.rows button span {
+  position: relative;
+}
+/* Gold lies under the row you are at. When you are nowhere yet, that is the first one. */
+.stroke {
+  position: absolute;
+  inset: 2px -14px 2px 0;
+  color: var(--gold);
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.16s ease-out;
+}
+.rows:not(:has(button:hover, button:focus-visible)) li:first-child button,
+.rows button:focus-visible,
+.rows:not(:has(button:focus-visible)) button:hover {
+  outline: none;
+  color: var(--ink);
+}
+.rows:not(:has(button:hover, button:focus-visible)) li:first-child .stroke,
+.rows button:focus-visible .stroke,
+.rows:not(:has(button:focus-visible)) button:hover .stroke {
+  opacity: 1;
+  clip-path: inset(0);
+}
+.dark button {
+  color: #fff;
+}

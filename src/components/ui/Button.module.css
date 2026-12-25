@@ -1,57 +1,52 @@
-/* a loose piece of foam: it sinks when it is pressed */
-.button,
-.square {
-  --face: var(--ink-raised);
-  --side: var(--ink-deep);
+.button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 52px;
-  border-radius: 10px;
-  background: var(--face);
-  box-shadow: 0 4px 0 var(--side);
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
-  transition:
-    translate 0.07s,
-    box-shadow 0.07s,
-    background 0.12s;
-}
-.button {
+  min-height: 48px;
   padding: 8px 20px;
-}
-.square {
-  width: 44px;
-  min-height: 44px;
-  flex: none;
-}
-.main {
-  --face: var(--yellow);
-  --side: var(--yellow-deep);
-  color: var(--ink);
-}
-@media (hover: hover) {
-  .button:hover,
-  .square:hover {
-    --face: var(--ink-line);
-  }
-  .main:hover {
-    --face: #ffdc57;
-  }
-}
-.button:active,
-.square:active {
-  translate: 0 4px;
-  box-shadow: 0 0 0 var(--side);
-}
-.button[aria-disabled="true"] {
-  --face: var(--ink-raised);
-  --side: var(--ink-deep);
-  color: var(--mist);
-  cursor: default;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  transition: background-color 0.12s;
 }
 .button svg {
   flex: none;
+}
+.button:hover {
+  background: rgb(24 32 34 / 0.09);
+}
+.main {
+  min-height: 54px;
+  background: var(--gold);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 750;
+}
+.main:hover {
+  background: var(--gold-light);
+}
+.button:active {
+  translate: 0 1px;
+}
+.button[aria-disabled="true"] {
+  background: var(--mist-deep);
+  box-shadow: none;
+  color: var(--ink-soft);
+  cursor: not-allowed;
+}
+
+.square {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transition: background-color 0.12s;
+}
+.square:hover {
+  background: rgb(24 32 34 / 0.1);
 }

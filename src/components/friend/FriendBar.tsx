@@ -1,7 +1,9 @@
+import type { CSSProperties } from "react";
 import { FIGHTERS } from "@/game/data/fighters";
 import type { Seat } from "@/game/online/messages";
 import type { FighterId } from "@/game/types";
 import type { OnlineState } from "@/game/ui-state";
+import cloth from "../cloth/cloth.module.css";
 import { useUi } from "../game-context";
 import { cx } from "../ui/class-names";
 import { Icon } from "../ui/Icon";
@@ -15,15 +17,20 @@ import { Friend } from "./words";
  * @param meanwhile what he does until he is ready
  */
 export function FriendBar({ meanwhile }: { meanwhile: string }) {
-  const { friend, fetching, settings } = useUi((state) => state.online);
+  const { friend, fetching } = useUi((state) => state.online);
   const yours = useUi((state) => state.save.fighter);
   const ready = !!friend?.ready && hasBoth(friend, yours);
+  const fighter = friend && FIGHTERS[friend.fighter];
   return (
-    <div className={cx(s.bar, settings.mode === "team" && s.partner)} role="status">
-      <div className={s.tile}>{friend && <Face outfit={friend.outfit} />}</div>
+    <div
+      className={cx(cloth.cloth, s.bar)}
+      style={{ "--dye": fighter?.dye ?? "#8b9691" } as CSSProperties}
+      role="status"
+    >
+      <div className={s.face}>{friend && <Face of={friend.outfit} />}</div>
       <p>
         <b>{Friend(friend)}</b>
-        {friend && FIGHTERS[friend.fighter].name}
+        {fighter?.name}
       </p>
       <span className={cx(s.state, ready && s.ready)}>
         {ready && <Icon name="check" size={18} />}

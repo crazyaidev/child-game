@@ -1,0 +1,144 @@
+.roster {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  right: calc(var(--gutter) + var(--safe-right));
+  left: calc(var(--gutter) + var(--safe-left) + var(--scroll) + 34px);
+  padding-top: calc(10px + var(--safe-top));
+  filter: drop-shadow(0 8px 12px rgb(12 18 20 / 0.28));
+}
+.wide {
+  left: calc(var(--gutter) + var(--safe-left) + 250px);
+  right: calc(var(--gutter) + var(--safe-right) + 130px);
+}
+.pole {
+  position: relative;
+  z-index: 1;
+}
+.flags {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: clamp(3px, 0.5vw, 9px);
+  height: calc(var(--banners) + 26px);
+  margin-top: -3px;
+  padding: 0 10px;
+}
+.flag {
+  position: relative;
+  flex: 0 1 calc(var(--banners) * 0.62);
+  height: var(--banners);
+  transition: height 0.16s ease-out;
+}
+.on {
+  z-index: 1;
+  height: calc(var(--banners) + 24px);
+}
+.cloth {
+  --cut: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  padding-top: 9px;
+  overflow: hidden;
+  line-height: 1.1;
+}
+.cloth b {
+  font-size: clamp(11px, 1.02vw, 13.5px);
+  font-stretch: 88%;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cloth span {
+  font-size: clamp(14px, calc(var(--banners) * 0.13), 21px);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.face {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+}
+.flag:not(.on) .cloth::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(18 26 28 / 0.34);
+  transition: background-color 0.12s;
+}
+.flag:not(.on):hover .cloth::after {
+  background: rgb(18 26 28 / 0.1);
+}
+.flag:focus-visible {
+  outline: none;
+}
+/* gold thread round the one you are at */
+.on::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -3px -4px;
+  background: var(--gold);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 14px), 0 100%);
+}
+.on:focus-visible::before {
+  inset: 0 -5px -7px;
+  background: var(--gold-light);
+}
+.mark {
+  position: absolute;
+  right: -4px;
+  bottom: 12px;
+  display: grid;
+  font-size: clamp(17px, calc(var(--banners) * 0.16), 25px);
+  rotate: 6deg;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .roster,
+  .wide {
+    right: 0;
+    left: 0;
+  }
+  .wide {
+    top: 56px;
+  }
+  .flags {
+    justify-content: safe center;
+    overflow: auto hidden;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+  .flag {
+    flex: none;
+    width: 66px;
+  }
+}
+/* only their faces */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .roster {
+    padding-top: calc(4px + var(--safe-top));
+  }
+  .wide {
+    left: calc(var(--gutter) + var(--safe-left) + 226px);
+    right: calc(var(--gutter) + var(--safe-right) + 100px);
+  }
+  .flags {
+    height: calc(var(--banners) + 14px);
+  }
+  .flag {
+    flex-basis: 58px;
+  }
+  .on {
+    height: calc(var(--banners) + 12px);
+  }
+  .cloth b,
+  .cloth span {
+    display: none;
+  }
+  .mark {
+    bottom: 6px;
+    font-size: 13px;
+  }
+}

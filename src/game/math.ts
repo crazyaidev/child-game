@@ -1,7 +1,7 @@
 /** One step of the fight, in seconds. The fight always runs at 60 steps a second, whatever the screen does. */
 export const FRAME = 1 / 60;
-/** How far from the middle of the mat a fighter can go, in metres. */
-export const MAT_EDGE = 1.55;
+/** How far from the middle of the platform anybody can go, in metres. */
+export const ARENA_EDGE = 2.5;
 export const PI = Math.PI;
 
 export const clamp = (value: number, low: number, high: number) =>

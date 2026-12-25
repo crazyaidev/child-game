@@ -1,37 +1,36 @@
 .heading {
-  margin-bottom: 8px;
-  font-size: 16px;
-  font-weight: 700;
+  margin-bottom: 7px;
+  font-size: 14px;
+  font-weight: 650;
 }
 .row {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--ink-deep);
+  display: flex;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
 }
 .option {
+  flex: 1 1 auto;
   min-height: 42px;
-  border-radius: 7px;
-  color: var(--mist);
-  font-size: 16px;
-  font-weight: 700;
+  padding: 4px 8px;
+  font-size: 15px;
+  font-weight: 600;
   text-align: center;
+  transition: background-color 0.12s;
 }
-.option.on {
-  background: var(--yellow);
-  color: var(--ink);
+.option:hover {
+  background: rgb(24 32 34 / 0.09);
 }
-@media (hover: hover) {
-  .option:not(.on):hover {
-    background: var(--ink-raised);
-    color: var(--paper);
-  }
+.on,
+.on:hover {
+  background: var(--ink);
+  color: var(--mist);
+}
+.option:focus-visible {
+  position: relative;
+  outline-color: var(--gold);
 }
 .note {
-  margin-top: 8px;
-  color: var(--mist);
-  font-size: 15px;
+  margin-top: 7px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.4;
 }

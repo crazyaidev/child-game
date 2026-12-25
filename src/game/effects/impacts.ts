@@ -2,7 +2,7 @@ import type { Random } from "../sim/random";
 import type { Particles } from "./particles";
 
 /** What a piece of gear leaves in the air when it lands. */
-export type ImpactId = "feather" | "drop" | "soap" | "ring" | "paint" | "foam";
+export type ImpactId = "grain" | "ring" | "paint" | "foam";
 
 type Impact = (
   particles: Particles,
@@ -14,70 +14,30 @@ type Impact = (
 ) => void;
 
 export const IMPACTS: Record<ImpactId, Impact> = {
-  feather(particles, { next }, x, y, count) {
-    for (let i = 0; i < count; i++) {
-      particles.emit(particles.pictures.feather, {
-        x,
-        y,
-        vx: (next() - 0.5) * 1.6,
-        vy: 0.3 + next() * 1.1,
-        gravity: 1.1,
-        spin: (next() - 0.5) * 5,
-        angle: next() * 6,
-        from: 0.075,
-        to: 0.075,
-        sways: true,
-        life: Math.trunc(44 + next() * 26),
-      });
-    }
-  },
-
-  drop(particles, { next }, x, y, count) {
-    for (let i = 0; i < count; i++) {
-      particles.emit(particles.pictures.drop, {
-        x,
-        y,
-        vx: (next() - 0.5) * 2.6,
-        vy: 0.5 + next() * 2,
-        gravity: 7,
-        angle: (next() - 0.5) * 0.6,
-        from: 0.055,
-        to: 0.035,
-        life: Math.trunc(26 + next() * 14),
-        bounces: true,
-      });
-    }
-    particles.emit(particles.pictures.ring, {
+  /** A little dust and a few grains, where a cloth bag has landed. */
+  grain(particles, { next }, x, y, count) {
+    particles.emit(particles.pictures.cloud, {
       x,
       y,
       from: 0.08,
-      to: 0.46,
-      life: 13,
-      tint: "#7cc8ff",
+      to: 0.28,
+      life: 16,
+      tint: "#e6d6b2",
     });
-  },
-
-  soap(particles, { next }, x, y, count) {
     for (let i = 0; i < count; i++) {
-      particles.emit(particles.pictures.soap, {
-        x: x + (next() - 0.5) * 0.1,
-        y: y + (next() - 0.5) * 0.1,
-        vx: (next() - 0.5) * 1.1,
-        vy: 0.1 + next() * 0.7,
-        gravity: -0.2,
-        from: 0.03 + next() * 0.05,
-        to: 0.05,
-        life: Math.trunc(20 + next() * 20),
+      particles.emit(particles.pictures.ember, {
+        x,
+        y,
+        vx: (next() - 0.5) * 2.2,
+        vy: 0.5 + next() * 1.4,
+        gravity: 7,
+        from: 0.012,
+        to: 0.009,
+        life: Math.trunc(22 + next() * 14),
+        bounces: true,
+        tint: "#d9b36a",
       });
     }
-    particles.emit(particles.pictures.ring, {
-      x,
-      y,
-      from: 0.16,
-      to: 0.52,
-      life: 10,
-      tint: "#ffd3f2",
-    });
   },
 
   ring(particles, { next }, x, y, count) {
@@ -92,15 +52,15 @@ export const IMPACTS: Record<ImpactId, Impact> = {
       });
     }
     for (let i = 0; i < count / 2; i++) {
-      particles.emit(particles.pictures.star, {
+      particles.emit(particles.pictures.spark, {
         x,
         y,
-        vx: (next() - 0.5) * 2.6,
-        vy: 0.4 + next() * 1.6,
+        vx: (next() - 0.5) * 3.2,
+        vy: 0.4 + next() * 1.8,
         gravity: 4,
-        spin: (next() - 0.5) * 9,
-        from: 0.05,
-        to: 0.02,
+        darts: true,
+        from: 0.022,
+        to: 0.006,
         life: Math.trunc(18 + next() * 10),
       });
     }

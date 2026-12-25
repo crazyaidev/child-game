@@ -1,0 +1,63 @@
+.scroll {
+  position: absolute;
+  z-index: 20;
+  left: calc(var(--gutter) + var(--safe-left));
+  top: calc(var(--gutter) * 0.7 + var(--safe-top));
+  display: flex;
+  flex-direction: column;
+  width: var(--scroll);
+  max-height: calc(100dvh - var(--gutter) * 1.4 - var(--safe-top) - var(--safe-bottom));
+  filter: drop-shadow(0 14px 22px rgb(12 18 20 / 0.28));
+}
+.wide {
+  width: clamp(380px, 44vw, 580px);
+}
+.widest {
+  width: min(900px, 100vw - 2 * var(--gutter) - var(--safe-left) - var(--safe-right));
+}
+.low {
+  top: auto;
+  right: calc(var(--gutter) + var(--safe-right));
+  bottom: calc(var(--gutter) * 0.7 + var(--safe-bottom));
+  width: auto;
+}
+.pole {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin: 0 -9px;
+}
+.paper {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: -3px 0;
+  background: var(--mist);
+  animation: unroll 0.26s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+@keyframes unroll {
+  from {
+    clip-path: inset(0 0 70% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .scroll,
+  .wide,
+  .widest,
+  .low {
+    left: 14px;
+    right: 14px;
+    top: auto;
+    bottom: calc(12px + var(--safe-bottom));
+    width: auto;
+    max-height: 56dvh;
+  }
+  .widest {
+    max-height: calc(100dvh - 28px - var(--safe-top) - var(--safe-bottom));
+  }
+}

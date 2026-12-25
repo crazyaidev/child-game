@@ -1,13 +1,19 @@
-export type FighterId = "kid" | "grownup";
+/** The eight great names of Chinese martial arts. */
+export type MasterId =
+  "zhang" | "yim" | "wusong" | "yanqing" | "hung" | "fong" | "fang" | "wanglang";
+export type FighterId = MasterId | "grownup" | "kid";
 
-export type KidGearId = "pillow" | "noodle" | "hammer" | "yoyo" | "balloon" | "bubble";
+/** What beginners practise with. */
+export type PracticeGearId = "stick" | "staff" | "shield" | "ropeball" | "bags" | "fan";
 export type GrownupGearId = "pan" | "bat" | "sledge" | "tape" | "paint" | "foam";
-export type GearId = KidGearId | GrownupGearId;
+export type GearId = PracticeGearId | GrownupGearId;
 
 export type KidOutfitId = "bear" | "dojo" | "bee" | "dino" | "hero" | "moon" | "king";
 export type GrownupOutfitId =
   "tee" | "slugger" | "builder" | "biker" | "captain" | "astro" | "champ";
-export type OutfitId = KidOutfitId | GrownupOutfitId;
+/** Every master has the clothes he is known for, and the same cut in a second dye. */
+export type MasterOutfitId = MasterId | `${MasterId}2`;
+export type OutfitId = MasterOutfitId | KidOutfitId | GrownupOutfitId;
 
 /** Anything the shop sells. */
 export type ItemId = GearId | OutfitId;
@@ -16,18 +22,26 @@ export type ShopTab = "gear" | "outfits";
 /** 0 easy, 1 normal, 2 hard, 3 expert. */
 export type LevelIndex = 0 | 1 | 2 | 3;
 
-/** What the player can ask for, from the keyboard or the touch buttons. */
-export type Action = "left" | "right" | "up" | "down" | "punch" | "kick" | "block" | "super";
+/** The four attack buttons. */
+export type Button = "lightPunch" | "heavyPunch" | "lightKick" | "heavyKick";
+/** What a player can hold down or press, on a keyboard, a controller or a touch screen. */
+export type Action = "left" | "right" | "up" | "down" | Button | "special" | "throw" | "super";
 
-/** Alone, two against the robots, or two against each other. */
+/** Alone against the wooden men, two against them, or two against each other. A master at the computer counts as somebody. */
 export type Mode = "solo" | "team" | "versus";
 
-/** "point" is the end of a round between two players, and "over" the end of an online match. */
-export type Phase =
-  "load" | "title" | "intro" | "fight" | "ko" | "lost" | "point" | "over" | "shop";
+/** Where they fight. */
+export type StageId = "temple" | "bamboo" | "hall";
 
-/** What the big words are about, which picks their colour. */
-export type Tone = "go" | "won" | "lost";
+/**
+ * "point" is the end of a round between two players, and "over" the end of their match. In "select" and "shop" one
+ * fighter shows what he can do.
+ */
+export type Phase =
+  "load" | "title" | "select" | "intro" | "fight" | "ko" | "lost" | "point" | "over" | "shop";
+
+/** What the big words are about, which picks how they look. */
+export type Tone = "go" | "won" | "lost" | "super";
 
 /** 1 is facing right, -1 is facing left. */
 export type Facing = 1 | -1;

@@ -1,4 +1,4 @@
-import { FIGHTERS } from "./data/fighters";
+import { FIGHTER_IDS, FIGHTERS, isMaster } from "./data/fighters";
 import { fullAmmo } from "./data/gear";
 import type { Game } from "./game";
 import { ease, lerp, PI } from "./math";
@@ -9,12 +9,14 @@ import type { Menu } from "./ui-state";
 /** The shop, with the fighter as a model for everything in it. */
 export class Shop {
   tab: ShopTab = "gear";
-  private readonly picks: Record<FighterId, { gear: GearId; outfits: OutfitId }> = {
-    kid: { ...FIGHTERS.kid.firstPick },
-    grownup: { ...FIGHTERS.grownup.firstPick },
-  };
-  /** The result menu to go back to. Without one, the way out leads to the start menu. */
-  private cameFrom: { menu: Menu; round: number; won: boolean } | null = null;
+  private readonly picks = Object.fromEntries(
+    FIGHTER_IDS.map((id) => {
+      const { gear, ownClothes } = FIGHTERS[id];
+      return [id, { gear, outfits: isMaster(id) ? `${id}2` : ownClothes }];
+    }),
+  ) as Record<FighterId, { gear?: GearId; outfits: OutfitId }>;
+  /** The result menu to go back to, or the eight masters. Without either, the way out leads to the start menu. */
+  private cameFrom: { menu: Menu; round: number; won: boolean } | "masters" | null = null;
   /** Steps until he shows how the gear works. */
   private showAfter = 0;
   /** What is left of his turn to show an outfit, from 1 to 0. */
@@ -22,28 +24,29 @@ export class Shop {
 
   constructor(private readonly game: Game) {}
 
+  /** The masters only look at clothes. */
   private get picked(): ItemId {
-    return this.picks[this.game.fighterId][this.tab];
+    const { gear, outfits } = this.picks[this.game.fighterId];
+    return (this.tab === "gear" && gear) || outfits;
   }
 
   open() {
     const { game } = this;
-    const { match, player } = game;
+    const { match } = game;
     const { menu } = game.ui.get();
     if (menu && ["won", "champion", "lost"].includes(menu.kind)) {
       this.cameFrom = { menu, round: match.round, won: menu.kind !== "lost" };
+    } else if (menu?.kind === "duel") {
+      this.cameFrom = "masters";
     }
-    match.practice = false;
-    match.setPhase("shop");
-    match.clearMat();
-    game.hush();
-    player.reset(0);
-    player.honey = 0;
-    player.input.forget();
-    match.robot!.stopAndWait(1.3);
-    game.robotView.show(false);
-    game.controls.letGo();
-    game.ui.set({ inRound: false });
+    if (match.mode !== "solo") game.enterAlone();
+    this.sell();
+  }
+
+  private sell() {
+    const { game } = this;
+    game.standAlone();
+    game.match.setPhase("shop");
     this.show(this.picked);
   }
 
@@ -52,6 +55,10 @@ export class Shop {
     this.cameFrom = null;
     this.stopShowing();
     game.wearOwnClothes();
+    if (cameFrom === "masters") {
+      game.openLadder();
+      return;
+    }
     if (!cameFrom) {
       game.showTitle();
       return;
@@ -65,6 +72,7 @@ export class Shop {
       robot.x = robot.previousX = 0.5;
       robot.go("off");
       player.go("win");
+      player.frame = 200;
     } else {
       player.hp = 0;
       player.go("sit");
@@ -78,13 +86,20 @@ export class Shop {
     this.cameFrom = null;
   }
 
+  /** Somebody else is the customer now. */
+  serve() {
+    if (this.cameFrom !== "masters") this.cameFrom = null;
+    this.stopShowing();
+    this.sell();
+  }
+
   /** Every step while the shop is open. */
   step() {
     const { player, match } = this.game;
     if (player.state === "stance" && !match.shots.list.length) {
       player.x = lerp(player.x, 0, 0.07);
     }
-    if (this.showAfter > 0 && --this.showAfter === 0) player.input.ask("punch");
+    if (this.showAfter > 0 && --this.showAfter === 0) player.input.want("lightPunch");
   }
 
   /** How far he has turned to show an outfit, in radians. */
@@ -162,8 +177,8 @@ export class Shop {
       this.turnRound();
     }
     game.sound.play("buy");
-    game.crowd.cheer(1);
-    this.throwConfetti();
+    game.scenery.stir(0.6);
+    this.throwCoins();
   }
 
   /** Takes gear along, or leaves it behind. In a full bag it takes the place of the last thing. */
@@ -191,20 +206,20 @@ export class Shop {
     this.turnRound();
   }
 
-  private throwConfetti() {
+  private throwCoins() {
     const { particles, player, random } = this.game;
-    const { star, coin } = particles.pictures;
-    for (let i = 0; i < 14; i++) {
-      particles.emit(i % 2 ? star : coin, {
+    for (let i = 0; i < 10; i++) {
+      particles.emit(particles.pictures.coin, {
         x: player.x + (random.next() - 0.5) * 0.3,
-        y: 0.4 + random.next() * 0.3,
-        vx: (random.next() - 0.5) * 2.2,
-        vy: 1 + random.next() * 1.5,
-        gravity: 4,
+        y: 0.6 + random.next() * 0.3,
+        vx: (random.next() - 0.5) * 2,
+        vy: 1 + random.next() * 1.4,
+        gravity: 4.5,
         spin: (random.next() - 0.5) * 8,
-        from: 0.08,
-        to: 0.04,
+        from: 0.055,
+        to: 0.055,
         life: Math.trunc(40 + random.next() * 20),
+        bounces: true,
       });
     }
   }

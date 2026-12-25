@@ -1,0 +1,60 @@
+/* Dyed cloth: a weave, and soft folds where it hangs. */
+.cloth {
+  --cloth: color-mix(in oklab, var(--dye) 80%, #0d1315);
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.26),
+      rgb(255 255 255 / 0.05) 9%,
+      rgb(0 0 0 / 0.1) 22%,
+      rgb(255 255 255 / 0.08) 38%,
+      rgb(0 0 0 / 0.12) 55%,
+      rgb(255 255 255 / 0.07) 73%,
+      rgb(0 0 0 / 0.06) 88%,
+      rgb(0 0 0 / 0.28)
+    ),
+    url("../../assets/ui/weave.webp") 0 0 / 96px;
+  background-color: var(--cloth);
+  background-blend-mode: normal, soft-light;
+  color: #fff;
+  --focus: var(--gold-light);
+}
+/* The bottom of a banner. */
+.tail {
+  --cut: 22px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--cut)), 0 100%);
+}
+/* A round piece of wood with brass ends. */
+.pole {
+  display: block;
+  height: 9px;
+  background:
+    linear-gradient(
+      90deg,
+      #b98a3c 0 7px,
+      transparent 7px calc(100% - 7px),
+      #b98a3c calc(100% - 7px)
+    ),
+    linear-gradient(#6d5140, #3a2a20 55%, #21170f);
+  box-shadow: 0 2px 5px rgb(10 14 15 / 0.35);
+}
+/* One pull with a wide brush, which runs dry to the right. */
+.stroke {
+  background: currentColor;
+  mask: url("../../assets/ui/stroke.webp") center / 100% 100% no-repeat;
+}
+.seal {
+  display: inline-grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: var(--cinnabar);
+  color: #fbeee6;
+  mask: url("../../assets/ui/seal.webp") center / 100% 100% no-repeat;
+  font: 400 1em/1 var(--font-brush);
+}
+.brush {
+  display: inline-grid;
+  align-content: start;
+  justify-items: center;
+  line-height: 1;
+}

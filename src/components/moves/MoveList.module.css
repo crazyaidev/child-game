@@ -1,0 +1,44 @@
+.techniques > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 14px;
+  min-height: 40px;
+  padding: 6px 0;
+}
+.techniques > li + li {
+  border-top: 1px solid var(--mist-deep);
+}
+.techniques b {
+  font-weight: 640;
+}
+.techniques span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.techniques span > span {
+  color: var(--ink);
+}
+.techniques small {
+  flex-basis: 100%;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.attacks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 18px;
+}
+.attacks li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  line-height: 1.25;
+}
+.attacks kbd {
+  flex: none;
+}

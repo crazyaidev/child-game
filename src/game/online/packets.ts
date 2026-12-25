@@ -19,7 +19,7 @@ export interface StepPacket {
 }
 
 const HEADER = 27;
-const BYTES_EACH = 3;
+const BYTES_EACH = 4;
 /** Far more than two browsers ever run apart. */
 const MOST_INPUTS = 120;
 
@@ -44,8 +44,7 @@ export function pack({
   view.setUint32(19, first);
   view.setUint32(23, count);
   for (let i = 0; i < count; i++) {
-    view.setUint8(HEADER + i * BYTES_EACH, (inputs[i] >> 16) & 0xff);
-    view.setUint16(HEADER + 1 + i * BYTES_EACH, inputs[i] & 0xffff);
+    view.setUint32(HEADER + i * BYTES_EACH, inputs[i]);
   }
   return view.buffer as ArrayBuffer;
 }
@@ -57,10 +56,7 @@ export function unpack(data: ArrayBuffer): StepPacket | null {
   const count = view.getUint32(23);
   if (count > MOST_INPUTS || data.byteLength !== HEADER + count * BYTES_EACH) return null;
   const inputs: InputBits[] = [];
-  for (let i = 0; i < count; i++) {
-    const at = HEADER + i * BYTES_EACH;
-    inputs.push((view.getUint8(at) << 16) | view.getUint16(at + 1));
-  }
+  for (let i = 0; i < count; i++) inputs.push(view.getUint32(HEADER + i * BYTES_EACH));
   return {
     match: view.getUint8(0),
     now: view.getUint32(1),

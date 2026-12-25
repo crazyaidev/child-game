@@ -5,50 +5,50 @@ import { cx } from "../ui/class-names";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/icons";
 import { GearSlots } from "./GearSlots";
+import { Stick } from "./Stick";
 import s from "./TouchControls.module.css";
 
 interface Pad {
   action: Action;
   icon: IconName;
-  /** Shown on the button, unless its picture says enough. */
-  label?: string;
-  name: string;
+  label: string;
+  /** Heavy ones have a bigger picture. */
+  heavy?: boolean;
 }
 
-const MOVE: readonly Pad[] = [
-  { action: "up", icon: "up", name: "Jump" },
-  { action: "left", icon: "left", name: "Walk left" },
-  { action: "down", icon: "down", name: "Duck" },
-  { action: "right", icon: "right", name: "Walk right" },
-];
 const FIGHT: readonly Pad[] = [
-  { action: "super", icon: "super", label: "Super", name: "Super" },
-  { action: "block", icon: "shield", label: "Block", name: "Block" },
-  { action: "punch", icon: "fist", label: "Punch", name: "Punch" },
-  { action: "kick", icon: "boot", label: "Kick", name: "Kick" },
+  { action: "lightPunch", icon: "fist", label: "Light" },
+  { action: "heavyPunch", icon: "fist", label: "Heavy", heavy: true },
+  { action: "special", icon: "star", label: "Special" },
+  { action: "lightKick", icon: "boot", label: "Light" },
+  { action: "heavyKick", icon: "boot", label: "Heavy", heavy: true },
+  { action: "throw", icon: "grab", label: "Throw" },
 ];
-
-/** Friends only have soft toys for each other. */
-const TOY_FIGHT: readonly Pad[] = [
-  ...FIGHT.slice(0, 2),
-  { action: "punch", icon: "swap", label: "Swing", name: "Swing" },
-  { action: "kick", icon: "star", label: "Big swing", name: "Big swing" },
+/** In a practice bout everybody swings padded gear, and nobody is thrown. */
+const PADDED: readonly Pad[] = [
+  { action: "lightPunch", icon: "swap", label: "Swing" },
+  { action: "heavyPunch", icon: "swap", label: "Hard", heavy: true },
+  { action: "special", icon: "star", label: "Special" },
+  { action: "lightKick", icon: "down", label: "Low" },
 ];
+const NAMES: Partial<Record<Action, string>> = {
+  lightPunch: "Light punch",
+  heavyPunch: "Heavy punch",
+  lightKick: "Light kick",
+  heavyKick: "Heavy kick",
+};
 
-/** Buttons for thumbs, in the two bottom corners. */
+/** A stick for the left thumb and buttons for the right one. */
 export function TouchControls() {
-  const ready = useUi((state) => state.you.honey === 100);
-  const versus = useUi((state) => state.mode === "versus");
+  const ready = useUi((state) => state.you.power === 100);
+  const padded = useUi((state) => state.padded);
   return (
     <div className={s.touch}>
-      <div className={s.move}>
-        {MOVE.map((pad) => (
-          <TouchButton key={pad.action} {...pad} />
-        ))}
-      </div>
+      <Stick />
       <div className={s.fight}>
-        {(versus ? TOY_FIGHT : FIGHT).map((pad) => (
-          <TouchButton key={pad.action} {...pad} lit={pad.action === "super" && ready} />
+        {ready && <TouchButton action="super" icon="super" label="Super" lit />}
+        {(padded ? PADDED : FIGHT).map((pad) => (
+          <TouchButton key={pad.action} {...pad} />
         ))}
       </div>
       <GearSlots />
@@ -56,7 +56,7 @@ export function TouchControls() {
   );
 }
 
-function TouchButton({ action, icon, label, name, lit }: Pad & { lit?: boolean }) {
+function TouchButton({ action, icon, label, heavy, lit }: Pad & { lit?: boolean }) {
   const game = useGame();
   const pressed = useUi((state) => !!state.pressed[action]);
   const release = () => game.release(action, "touch");
@@ -70,14 +70,14 @@ function TouchButton({ action, icon, label, name, lit }: Pad & { lit?: boolean }
     <button
       type="button"
       className={cx(s.button, s[action], lit && s.lit, pressed && s.on)}
-      aria-label={name}
+      aria-label={NAMES[action] ?? label}
       onPointerDown={press}
       onPointerUp={release}
       onPointerCancel={release}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <Icon name={icon} size={label ? 26 : 30} />
-      {label}
+      <Icon name={icon} size={heavy ? 30 : 22} />
+      <span>{label}</span>
     </button>
   );
 }
