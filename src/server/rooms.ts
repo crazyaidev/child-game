@@ -23,8 +23,25 @@ interface Offer {
 export async function openRoom() {
   const code = randomCode();
   const key = crypto.randomUUID();
-  await store().set(`room:${code}`, { key } satisfies Room);
+  await keep(`room:${code}`, { key } satisfies Room);
   return { code, key };
+}
+
+/** A cache can fail without a word. So whatever is written gets looked up, and written again if it isn't there. */
+async function keep(name: string, value: unknown) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await store().set(name, value);
+    if (await find(name)) return;
+  }
+  throw new Error("Nothing can be kept right now");
+}
+
+/** For the same reason, something that seems to be missing gets a second look. */
+async function find<T>(name: string) {
+  const found = await store().get(name);
+  if (found) return found as T;
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  return (await store().get(name)) as T | null;
 }
 
 function randomCode() {
@@ -32,7 +49,7 @@ function randomCode() {
   return [...numbers].map((number) => LETTERS[number % LETTERS.length]).join("");
 }
 
-export const findRoom = async (code: string) => (await store().get(`room:${code}`)) as Room | null;
+export const findRoom = (code: string) => find<Room>(`room:${code}`);
 
 export async function closeRoom(code: string) {
   await Promise.all([store().delete(`room:${code}`), store().delete(`offer:${code}`)]);
@@ -41,15 +58,15 @@ export async function closeRoom(code: string) {
 /** The host only ever looks at the newest offer, so somebody whose first try failed can just try again. */
 export async function leaveOffer(code: string, sdp: string) {
   const ticket = crypto.randomUUID();
-  await store().set(`offer:${code}`, { ticket, sdp } satisfies Offer);
+  await keep(`offer:${code}`, { ticket, sdp } satisfies Offer);
   return ticket;
 }
 
+export const leaveAnswer = (ticket: string, sdp: string) => keep(`answer:${ticket}`, sdp);
+
+// these two are asked for again and again anyway
 export const findOffer = async (code: string) =>
   (await store().get(`offer:${code}`)) as Offer | null;
-
-export const leaveAnswer = (ticket: string, sdp: string) => store().set(`answer:${ticket}`, sdp);
-
 export const findAnswer = async (ticket: string) =>
   (await store().get(`answer:${ticket}`)) as string | null;
 

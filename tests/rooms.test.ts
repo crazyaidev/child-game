@@ -68,6 +68,45 @@ test("nonsense stays out", async () => {
   expect((await ask(offers.POST, code, { method: "POST", body: "{" })).status).toBe(400);
 });
 
+test("rooms can live in a Redis database", async () => {
+  vi.stubEnv("KV_REST_API_URL", "https://redis.test");
+  vi.stubEnv("KV_REST_API_TOKEN", "secret");
+  Reflect.deleteProperty(globalThis, "roomStore");
+  const kept = new Map<string, string>();
+  const lives: unknown[] = [];
+  const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    expect(url).toBe("https://redis.test");
+    expect(new Headers(init!.headers).get("authorization")).toBe("Bearer secret");
+    const [command, key, value, ...rest] = JSON.parse(String(init!.body)) as string[];
+    if (command === "SET") {
+      kept.set(key, value);
+      lives.push(rest);
+      return Response.json({ result: "OK" });
+    }
+    if (command === "DEL") return Response.json({ result: Number(kept.delete(key)) });
+    return Response.json({ result: kept.get(key) ?? null });
+  });
+
+  const { code, key } = await open();
+  expect(lives).toEqual([["EX", 1800]]);
+  const { ticket } = await (await ask(offers.POST, code, post({ sdp: SDP }))).json();
+  expect(await (await ask(offers.GET, code, as(key))).json()).toEqual({ ticket, sdp: SDP });
+  await ask(room.DELETE, code, as(key));
+  expect(kept.size).toBe(0);
+
+  fetched.mockRestore();
+  Reflect.deleteProperty(globalThis, "roomStore");
+});
+
+test("when nothing can be kept, no room opens", async () => {
+  const forgetful = { get: async () => null, set: async () => {}, delete: async () => {} };
+  Reflect.set(globalThis, "roomStore", forgetful);
+  const complained = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect((await rooms.POST()).status).toBe(503);
+  complained.mockRestore();
+  Reflect.deleteProperty(globalThis, "roomStore");
+});
+
 test("a relay is used when it is set up, and left out when it doesn't answer", async () => {
   vi.stubEnv("CLOUDFLARE_TURN_KEY_ID", "id");
   vi.stubEnv("CLOUDFLARE_TURN_KEY_API_TOKEN", "token");

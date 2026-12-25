@@ -88,6 +88,11 @@ export async function waitForAnswer(code: string, ticket: string, signal: AbortS
   return (await keepAsking<{ sdp: string }>(path, { signal })).sdp;
 }
 
+/** The room counts as closed when it is missing this many times in a row. */
+const REALLY_GONE = 3;
+/** The server counts as down after this many failures in a row. */
+const REALLY_DOWN = 6;
+
 /** Asks again and again until there is an answer. A failure now and then doesn't matter. */
 async function keepAsking<T>(
   path: string,
@@ -95,11 +100,12 @@ async function keepAsking<T>(
   isIt: (answer: T) => boolean = () => true,
 ): Promise<T> {
   const started = performance.now();
+  let missing = 0;
   let failures = 0;
   for (;;) {
     try {
       const response = await ask(path, init);
-      failures = 0;
+      missing = failures = 0;
       if (response.status !== 204) {
         const answer = (await response.json()) as T;
         if (isIt(answer)) return answer;
@@ -107,7 +113,7 @@ async function keepAsking<T>(
     } catch (error) {
       if (init.signal.aborted) throw error;
       const gone = error instanceof RoomError && error.problem === "no-room";
-      if (gone || ++failures > 5) throw error;
+      if (gone ? ++missing >= REALLY_GONE : ++failures >= REALLY_DOWN) throw error;
     }
     const waited = performance.now() - started;
     await pause(waited < 60_000 ? 1000 : waited < 300_000 ? 2000 : 4000, init.signal);
