@@ -1,3 +1,5 @@
+import { FriendScreen } from "../friend/FriendScreen";
+import { TogetherScreen } from "../friend/TogetherScreen";
 import { useOpen, useUi } from "../game-context";
 import { ControlsScreen } from "./ControlsScreen";
 import { PauseScreen } from "./PauseScreen";
@@ -17,7 +19,7 @@ export function CurrentScreen() {
     case "controls":
       return <ControlsScreen onBack={() => open(menu.from)} />;
     case "paused":
-      return <PauseScreen practice={menu.practice} />;
+      return <PauseScreen during={menu.during} />;
     case "won":
       return <WonScreen {...menu} />;
     case "champion":
@@ -26,6 +28,10 @@ export function CurrentScreen() {
       return <LostScreen {...menu} />;
     case "shop":
       return <ShopScreen tab={menu.tab} picked={menu.picked} />;
+    case "friend":
+      return <FriendScreen />;
+    case "together":
+      return <TogetherScreen {...menu} />;
     case undefined:
       return null;
   }

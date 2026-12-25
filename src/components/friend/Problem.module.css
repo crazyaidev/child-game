@@ -1,0 +1,12 @@
+.problem {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--red-deep);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.problem svg {
+  flex: none;
+}

@@ -19,9 +19,13 @@ interface ScreenProps {
   title: string;
   text?: ReactNode;
   onBack?: () => void;
-  /** The first one is the obvious one: it stands out, and Enter picks it. */
+  /** The first one is the obvious one: Enter picks it, and it stands out unless you are waiting for something. */
   actions?: readonly ScreenAction[];
   size?: PanelSize;
+  /** What is going on, right above the buttons. */
+  status?: ReactNode;
+  /** Your credits don't matter everywhere. */
+  purse?: boolean;
   /** Stays in place above the part that scrolls. */
   bar?: ReactNode;
   /** Scrolls back to the top when this changes. */
@@ -31,10 +35,13 @@ interface ScreenProps {
 
 /** A menu with a heading above and buttons below. What is between them scrolls. */
 export function Screen(props: ScreenProps) {
-  const { title, text, onBack, actions = [], size, bar, page, children } = props;
+  const { title, text, onBack, actions = [], size, purse = true, bar, page, status } = props;
   const click = useClick();
   const select = ({ onSelect, disabled }: ScreenAction) => (disabled ? onSelect : click(onSelect));
-  useEnter(() => actions[0] && select(actions[0])());
+  // pressing it twice shouldn't take back what you have just said
+  useEnter(() => {
+    if (!status && actions[0]) select(actions[0])();
+  });
 
   // when a pressed button disappears, the keyboard goes on from the first one
   const footer = useRef<HTMLElement>(null);
@@ -50,12 +57,12 @@ export function Screen(props: ScreenProps) {
       <header className={s.head}>
         {onBack && <IconButton icon="back" label="Back" onClick={click(onBack)} />}
         <h2>{title}</h2>
-        <Purse />
+        {purse && <Purse />}
       </header>
       {bar}
       <div className={s.page} key={page}>
         {text && <p className={s.text}>{text}</p>}
-        {children}
+        {props.children}
       </div>
       {actions.length > 0 && (
         <footer
@@ -64,10 +71,11 @@ export function Screen(props: ScreenProps) {
           onFocus={() => (hadFocus.current = true)}
           onBlur={() => (hadFocus.current = false)}
         >
+          {status && <div className={s.status}>{status}</div>}
           {actions.map((action, i) => (
             <Button
               key={i}
-              look={i === 0 ? "main" : "plain"}
+              look={i === 0 && !status ? "main" : "plain"}
               icon={action.icon}
               aria-disabled={action.disabled}
               onClick={select(action)}

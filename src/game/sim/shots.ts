@@ -1,6 +1,6 @@
 import type { Move } from "../data/moves";
 import { paintColour } from "../data/gear";
-import { boxHits, clamp, ease, FRAME, lerp, MAT_EDGE } from "../math";
+import { boxHits, clamp, ease, FRAME, lerp, MAT_EDGE, sway } from "../math";
 import type { Facing, GearId } from "../types";
 import type { Match } from "./match";
 import type { Player } from "./player";
@@ -162,7 +162,7 @@ export class Shots {
       // it drifts towards somebody's middle and grows
       const goal = target?.middle ?? 0.42;
       shot.vx = lerp(shot.vx, shot.direction * 0.66, 0.05);
-      shot.y += (goal - shot.y) * 0.025 + 0.0016 * Math.sin(shot.age * 0.11);
+      shot.y += (goal - shot.y) * 0.025 + 0.0016 * sway(shot.age * 0.11);
       shot.radius = 0.04 + 0.11 * ease.out(Math.min(1, shot.age / 24));
       shot.x += shot.vx * FRAME;
       return;

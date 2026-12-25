@@ -1,0 +1,82 @@
+import { store } from "./store";
+
+/*
+ * Two browsers play directly with each other. To find each other they need one exchange first: the guest leaves an
+ * offer in the room, and the host answers it. That is all the server ever sees of a match.
+ */
+
+/** Without vowels no code is a word, and without I, L and O none is hard to read out. */
+const LETTERS = "BCDFGHJKMNPQRSTVWXYZ";
+const CODE_LENGTH = 5;
+/** Session descriptions are 1 to 3 kB. */
+const MOST_BYTES = 16_000;
+
+interface Room {
+  /** Only the host knows it. */
+  key: string;
+}
+interface Offer {
+  ticket: string;
+  sdp: string;
+}
+
+export async function openRoom() {
+  const code = randomCode();
+  const key = crypto.randomUUID();
+  await store().set(`room:${code}`, { key } satisfies Room);
+  return { code, key };
+}
+
+function randomCode() {
+  const numbers = crypto.getRandomValues(new Uint32Array(CODE_LENGTH));
+  return [...numbers].map((number) => LETTERS[number % LETTERS.length]).join("");
+}
+
+export const findRoom = async (code: string) => (await store().get(`room:${code}`)) as Room | null;
+
+export async function closeRoom(code: string) {
+  await Promise.all([store().delete(`room:${code}`), store().delete(`offer:${code}`)]);
+}
+
+/** The host only ever looks at the newest offer, so somebody whose first try failed can just try again. */
+export async function leaveOffer(code: string, sdp: string) {
+  const ticket = crypto.randomUUID();
+  await store().set(`offer:${code}`, { ticket, sdp } satisfies Offer);
+  return ticket;
+}
+
+export const findOffer = async (code: string) =>
+  (await store().get(`offer:${code}`)) as Offer | null;
+
+export const leaveAnswer = (ticket: string, sdp: string) => store().set(`answer:${ticket}`, sdp);
+
+export const findAnswer = async (ticket: string) =>
+  (await store().get(`answer:${ticket}`)) as string | null;
+
+/* ---------------- requests and responses ---------------- */
+
+/** Reads the session description a browser sends, if it is one. */
+export async function readBody(request: Request) {
+  const text = await request.text();
+  if (text.length > MOST_BYTES) return null;
+  try {
+    const body = JSON.parse(text) as Partial<Record<"sdp" | "ticket", unknown>> | null;
+    const { sdp, ticket } = body ?? {};
+    if (typeof sdp !== "string" || !sdp.startsWith("v=0") || !sdp.includes("m=application")) {
+      return null;
+    }
+    return { sdp, ticket: typeof ticket === "string" ? ticket : "" };
+  } catch {
+    return null;
+  }
+}
+
+export const isHost = (request: Request, room: Room) =>
+  request.headers.get("authorization") === `Bearer ${room.key}`;
+
+const headers = { "cache-control": "no-store" };
+export const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
+export const replyNothing = () => new Response(null, { status: 204, headers });
+export const noRoom = () => reply({ error: "There is no such room" }, 404);
+export const notAllowed = () => reply({ error: "Only the host can do that" }, 403);
+export const notUnderstood = () => reply({ error: "That isn't a session description" }, 400);

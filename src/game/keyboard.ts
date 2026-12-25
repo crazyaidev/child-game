@@ -34,7 +34,12 @@ export interface KeyHandlers {
   skip(): void;
   /** The page lost the keyboard, or went out of sight. */
   leave(hidden: boolean): void;
+  /** The page can be seen again. */
+  back(): void;
 }
+
+/** Somebody is writing his name or a code. */
+const isWriting = ({ target }: Event) => target instanceof HTMLInputElement;
 
 /** Listens to the keyboard until `signal` says stop. */
 export function listenToKeys(handlers: KeyHandlers, signal: AbortSignal) {
@@ -43,6 +48,7 @@ export function listenToKeys(handlers: KeyHandlers, signal: AbortSignal) {
     (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const { code, repeat } = event;
+      if (isWriting(event) && code !== "Escape") return;
       if (code === "KeyM") {
         if (!repeat) handlers.toggleSound();
         return;
@@ -81,6 +87,7 @@ export function listenToKeys(handlers: KeyHandlers, signal: AbortSignal) {
     "visibilitychange",
     () => {
       if (document.hidden) handlers.leave(true);
+      else handlers.back();
     },
     { signal },
   );

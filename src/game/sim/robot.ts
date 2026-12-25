@@ -1,7 +1,7 @@
 import type { Attack, AttackId, Foe } from "../data/foes";
 import type { Level } from "../data/levels";
 import type { Move } from "../data/moves";
-import { boxHits, clamp, ease, FRAME, lerp, MAT_EDGE } from "../math";
+import { boxHits, clamp, ease, FRAME, lerp, MAT_EDGE, sway } from "../math";
 import type { Facing, GearId } from "../types";
 import type { Match } from "./match";
 import { gearIn, type Player } from "./player";
@@ -421,7 +421,7 @@ export class Robot implements Target {
   private float() {
     this.vx *= 0.96;
     if (this.wobble > 0) this.wobble--;
-    const height = this.trapGear === "foam" ? 0 : 0.13 + 0.03 * Math.sin(this.frame * 0.09);
+    const height = this.trapGear === "foam" ? 0 : 0.13 + 0.03 * sway(this.frame * 0.09);
     this.y = lerp(this.y, height, 0.07);
     if (--this.trapFor > 0) return;
     this.burstTrap();
@@ -605,7 +605,7 @@ export class Robot implements Target {
     const longRange = gearIn(this.player.hand)?.longRange;
     const likes =
       (longRange ? Math.min(foe.likesGap, 0.62) : foe.likesGap) +
-      0.1 * Math.sin(this.frame * 0.03 + this.x * 3);
+      0.1 * sway(this.frame * 0.03 + this.x * 3);
     this.walk(gap > likes + 0.1 ? 1 : gap < likes - 0.14 ? -0.8 : 0);
   }
 

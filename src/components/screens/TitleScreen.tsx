@@ -27,6 +27,12 @@ export function TitleScreen() {
             onSelect: () => open({ kind: "setup" }),
           },
           {
+            icon: "friends",
+            label: "Play with a friend",
+            note: "Online, with or against each other",
+            onSelect: () => game.online.goToDoor(),
+          },
+          {
             icon: "practice",
             label: "Practice",
             note: "Every move, on a robot that waits",

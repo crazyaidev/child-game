@@ -13,6 +13,9 @@
   line-height: 1;
   letter-spacing: -0.025em;
 }
+.top p {
+  color: var(--mist);
+}
 .foot {
   display: flex;
   align-items: center;

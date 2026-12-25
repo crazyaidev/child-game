@@ -35,4 +35,11 @@ export function loadState(object: object, state: State) {
   for (const key in state) (object as State)[key] = copy(state[key]);
 }
 
+/** The same number for the same text. */
+export function hash(text: string) {
+  let sum = 2166136261;
+  for (let i = 0; i < text.length; i++) sum = Math.imul(sum ^ text.charCodeAt(i), 16777619);
+  return sum >>> 0;
+}
+
 export type { State };

@@ -26,6 +26,8 @@ export interface Save {
   >;
   readonly fighter: FighterId;
   readonly level: LevelIndex;
+  /** What a friend sees when you play online. It can be empty. */
+  readonly name: string;
 }
 
 export const NEW_SAVE: Save = {
@@ -37,6 +39,7 @@ export const NEW_SAVE: Save = {
   },
   fighter: "kid",
   level: 1,
+  name: "",
 };
 
 export const creditsOf = (save: Save) =>
@@ -52,7 +55,7 @@ export const withKit = (save: Save, id: FighterId, kit: Partial<Save["kit"][Figh
 
 /* ---------------- storage ---------------- */
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const amount = (value: unknown, most: number) =>
   typeof value === "number" && Number.isFinite(value) ? clamp(Math.round(value), 0, most) : 0;
@@ -89,6 +92,7 @@ export function readSave(value: unknown): Save {
     kit,
     fighter: FIGHTER_IDS.find((id) => id === value.fighter) ?? NEW_SAVE.fighter,
     level: isLevel(value.level) ? value.level : NEW_SAVE.level,
+    name: typeof value.name === "string" ? value.name.slice(0, 40) : "",
   };
 }
 

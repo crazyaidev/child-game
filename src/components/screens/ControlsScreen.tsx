@@ -12,25 +12,46 @@ interface Group {
   rows: readonly Row[];
 }
 
-const groupsFor = ({ gearWord, superName }: Fighter, thumbs: boolean): readonly Group[] => {
+const groupsFor = (
+  { gearWord, superName }: Fighter,
+  thumbs: boolean,
+  versus: boolean,
+): readonly Group[] => {
   const upper = gearWord === "tool" ? "Tool" : "Toy";
+  const swap: Row = [
+    [thumbs ? upper : "Q"],
+    thumbs ? "Tap one to hold it" : "Swap, or press its number",
+  ];
+  const move: Group = {
+    name: "Move",
+    rows: [
+      [["A", "D"], "Walk"],
+      [["W"], "Jump"],
+      [["S"], "Duck, under high swings"],
+      [["L"], "Hold to block"],
+    ],
+  };
+  if (versus) {
+    return [
+      move,
+      {
+        name: "With a toy",
+        rows: [
+          swap,
+          [["J"], "Swing, throw or blow it"],
+          [["K"], "Big swing"],
+          [["S", "+", "J"], "Trip your friend up"],
+          [["W", "J"], "Swing from the air"],
+          [["Space"], `${superName}, with a full honey bar`],
+        ],
+      },
+    ];
+  }
   return [
-    {
-      name: "Move",
-      rows: [
-        [["A", "D"], "Walk"],
-        [["W"], "Jump"],
-        [["S"], "Duck, under high swings"],
-        [["L"], "Hold to block"],
-      ],
-    },
+    move,
     {
       name: `With a ${gearWord}`,
-      rows: [
-        [[thumbs ? upper : "Q"], thumbs ? "Tap one to hold it" : "Swap, or press 1 to 4"],
-        [["J"], "Swing or throw it"],
-        [["S", "+", "J"], "Trip them up"],
-      ],
+      rows: [swap, [["J"], "Swing or throw it"], [["S", "+", "J"], "Trip them up"]],
     },
     {
       name: "Attack",
@@ -62,6 +83,8 @@ const TOUCH_NAMES: Record<string, string> = {
 export function ControlsScreen({ onBack }: { onBack: () => void }) {
   const thumbs = useCoarsePointer();
   const fighter = useUi((state) => FIGHTERS[state.save.fighter]);
+  // friends fight with toys only
+  const versus = useUi((state) => state.inRound && state.mode === "versus");
   return (
     <Screen
       size="widest"
@@ -70,7 +93,7 @@ export function ControlsScreen({ onBack }: { onBack: () => void }) {
       actions={[{ label: "Done", onSelect: onBack }]}
     >
       <div className={s.groups}>
-        {groupsFor(fighter, thumbs).map(({ name, rows }) => (
+        {groupsFor(fighter, thumbs, versus).map(({ name, rows }) => (
           <section key={name} className={s.group}>
             <h3>{name}</h3>
             <dl>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Game } from "@/game/game";
+import { cleanCode } from "@/game/online/rooms";
 import { UiStore } from "@/game/ui-state";
 import { GameContext } from "./game-context";
 import { Announcer } from "./hud/Announcer";
@@ -9,6 +10,16 @@ import { Hud } from "./hud/Hud";
 import { CurrentScreen } from "./screens/CurrentScreen";
 import { LoadingScreen } from "./screens/LoadingScreen";
 import { VersusCard } from "./versus/VersusCard";
+
+/** The code in an invitation link. It leaves the address bar, so reloading the page starts afresh. */
+function takeInvitation() {
+  const url = new URL(window.location.href);
+  const code = cleanCode(url.searchParams.get("room") ?? "");
+  if (!url.searchParams.has("room")) return "";
+  url.searchParams.delete("room");
+  window.history.replaceState(null, "", url);
+  return code;
+}
 
 /** The canvas with everything on top of it. The game itself, with three.js, loads once the page is there. */
 export function GameScreen() {
@@ -36,7 +47,12 @@ export function GameScreen() {
   }, [ui]);
 
   // it starts moving once its menu is there, so the camera is in the right place from the first picture on
-  useEffect(() => game?.run(), [game]);
+  useEffect(() => {
+    if (!game) return;
+    const code = takeInvitation();
+    if (code) game.online.goToDoor(code);
+    game.run();
+  }, [game]);
 
   const context = useMemo(() => ({ ui, game }), [ui, game]);
   return (

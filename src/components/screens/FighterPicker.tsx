@@ -7,8 +7,8 @@ import { Portrait } from "../ui/pictures";
 import s from "./FighterPicker.module.css";
 import { moveWithArrows } from "./keys";
 
-/** Who fights: both of them, in whatever they are wearing. */
-export function FighterPicker() {
+/** Who fights: both of them, in whatever they are wearing. A low one leaves more room for the rest. */
+export function FighterPicker({ low }: { low?: boolean }) {
   const game = useGame();
   const click = useClick();
   const { fighter, kit } = useUi((state) => state.save);
@@ -17,7 +17,7 @@ export function FighterPicker() {
   return (
     <div>
       <div
-        className={s.pair}
+        className={cx(s.pair, low && s.low)}
         role="radiogroup"
         aria-label="Fighter"
         onKeyDown={(event) => moveWithArrows(event, 1, (button) => button.click())}

@@ -40,7 +40,6 @@ export function useEnter(action: () => void) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       // a focused button does its own thing, but a radio button has nothing to add
       const target = event.target as HTMLElement;
-      if (target.tagName === "INPUT") return;
       if (target.tagName === "BUTTON" && target.role !== "radio") return;
       event.preventDefault();
       onEnter();

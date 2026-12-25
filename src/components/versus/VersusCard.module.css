@@ -40,20 +40,43 @@
   max-width: none;
   translate: -50% 0;
 }
-.half b {
+.turned {
+  scale: -1 1;
+}
+/* two friends: you in front, the other one looks over your shoulder */
+.two .portrait {
+  height: min(78%, 62vw);
+}
+.two .portrait:nth-of-type(1) {
+  z-index: 1;
+  left: 33%;
+}
+.two .portrait:nth-of-type(2) {
+  left: 68%;
+}
+.names {
   position: absolute;
   z-index: 1;
   bottom: clamp(20px, 6dvh, 60px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.left .names {
+  left: clamp(16px, 4vw, 64px);
+  right: 8px;
+}
+.right .names {
+  right: clamp(16px, 4vw, 64px);
+}
+.names b {
   padding: 0.18em 0.45em 0.24em;
   border-radius: 10px;
   background: var(--ink);
   font: 400 clamp(20px, 3.5vw, 52px) / 1.1 var(--font-shout);
 }
-.left b {
-  left: clamp(16px, 4vw, 64px);
-}
-.right b {
-  right: clamp(16px, 4vw, 64px);
+.two .names b {
+  font-size: clamp(16px, 2.4vw, 36px);
 }
 .text {
   position: absolute;
@@ -126,8 +149,11 @@
   .right .portrait {
     left: 64%;
   }
-  .half b {
+  .names b {
     font-size: 26px;
+  }
+  .two .names b {
+    font-size: 18px;
   }
   .text {
     top: calc(50% + var(--knob) / 3);

@@ -26,6 +26,10 @@ const SWAP = 16;
 /** The same keys still held, with nothing new pressed. The best guess for a step that hasn't arrived yet. */
 export const stillHeld = (bits: InputBits): InputBits => bits & 0xff;
 
+/** The same keys on a mat that is turned round: left is right, and right is left. */
+export const turnRound = (bits: InputBits): InputBits =>
+  (bits & ~0x0303) | ((bits & 0x0101) << 1) | ((bits & 0x0202) >> 1);
+
 /** What a player holds down in the fight, and what he asked for a moment ago. */
 export class Input {
   readonly held = none(false);

@@ -34,11 +34,15 @@
   gap: 12px;
   padding: 6px var(--gutter) clamp(18px, 3dvh, 28px);
 }
-.actions > * {
+.actions > button {
   flex: 1 1 auto;
 }
 .actions > :first-child {
   flex-grow: 2;
+}
+.actions > .status {
+  flex: 1 0 100%;
+  padding: 6px 0 2px;
 }
 
 @media (max-aspect-ratio: 1/1) {

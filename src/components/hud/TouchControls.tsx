@@ -28,9 +28,17 @@ const FIGHT: readonly Pad[] = [
   { action: "kick", icon: "boot", label: "Kick", name: "Kick" },
 ];
 
+/** Friends only have soft toys for each other. */
+const TOY_FIGHT: readonly Pad[] = [
+  ...FIGHT.slice(0, 2),
+  { action: "punch", icon: "swap", label: "Swing", name: "Swing" },
+  { action: "kick", icon: "star", label: "Big swing", name: "Big swing" },
+];
+
 /** Buttons for thumbs, in the two bottom corners. */
 export function TouchControls() {
   const ready = useUi((state) => state.you.honey === 100);
+  const versus = useUi((state) => state.mode === "versus");
   return (
     <div className={s.touch}>
       <div className={s.move}>
@@ -39,7 +47,7 @@ export function TouchControls() {
         ))}
       </div>
       <div className={s.fight}>
-        {FIGHT.map((pad) => (
+        {(versus ? TOY_FIGHT : FIGHT).map((pad) => (
           <TouchButton key={pad.action} {...pad} lit={pad.action === "super" && ready} />
         ))}
       </div>

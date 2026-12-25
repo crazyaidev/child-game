@@ -7,5 +7,6 @@ export function cordOut(move: Move, frame: number) {
   if (frame <= leaves || frame >= home) return 0;
   if (frame < out) return ease.out((frame - leaves) / (out - leaves));
   if (frame < turns) return 1;
-  return 1 - ((frame - turns) / (home - turns)) ** 1.6;
+  const back = (frame - turns) / (home - turns);
+  return 1 - back * (0.32 + 0.68 * back);
 }

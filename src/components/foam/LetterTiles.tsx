@@ -10,12 +10,15 @@ export function LetterTiles({
   text,
   colours = ["blue", "red", "yellow", "green"],
   filled = text.length,
+  hidden,
   className,
 }: {
   text: string;
   colours?: readonly ("blue" | "red" | "yellow" | "green")[];
   /** How many tiles have their colour already. The others are still blank foam. */
   filled?: number;
+  /** From screen readers, when something else says the same. */
+  hidden?: boolean;
   className?: string;
 }) {
   const last = text.length - 1;
@@ -23,8 +26,7 @@ export function LetterTiles({
     <svg
       className={cx(s.tiles, className)}
       viewBox={`0 0 ${text.length * SIZE} ${SIZE + DEPTH}`}
-      role="img"
-      aria-label={text}
+      {...(hidden ? { "aria-hidden": true } : { role: "img", "aria-label": text })}
     >
       {[...text].map((letter, i) => {
         const outline = tilePath(SIZE, SIZE, {

@@ -1,0 +1,33 @@
+.field {
+  display: block;
+}
+.label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.tiles {
+  position: relative;
+  display: block;
+  width: min(100%, 340px);
+  border-radius: 10px;
+}
+.tiles:focus-within {
+  outline: 3px solid var(--yellow);
+  outline-offset: 5px;
+}
+/* the tiles show what is typed, so the field itself stays out of sight */
+.tiles input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: transparent;
+  caret-color: transparent;
+  outline: none;
+  cursor: text;
+}
+.tiles input::selection {
+  background: none;
+}

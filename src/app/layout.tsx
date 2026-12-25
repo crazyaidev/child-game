@@ -16,7 +16,11 @@ const rubikMono = localFont({
   variable: "--font-rubik-mono",
 });
 
+/** The site's own address, which links to the preview picture need. Vercel knows it. */
+const address = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(`${address.startsWith("localhost") ? "http" : "https"}://${address}`),
   title: "Bear Hoodie Brawl",
   description:
     "A 3D fighting game in a sunny playroom. Take on three wind-up toy robots, or play online with a friend.",

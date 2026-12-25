@@ -3,6 +3,7 @@ import { LEVELS } from "./data/levels";
 import type { Game } from "./game";
 import { clamp } from "./math";
 import { bestTime } from "./save";
+import type { Match } from "./sim/match";
 import type { Menu, Receipt } from "./ui-state";
 
 /* What you see and get at the end of a round. How the fight itself ends is up to the match. */
@@ -13,23 +14,19 @@ const WAGE = [60, 90, 130];
 const TOY_FIGHT_WAGE = [80, 40];
 const CONFETTI = ["#ffcf24", "#ff4d3d", "#fff4df", "#3d5cff", "#25c685"];
 
-/** Runs after every step of the fight. */
-export function celebrate(game: Game) {
-  switch (game.match.phase) {
-    case "ko":
-      celebrateRobot(game);
-      break;
-    case "point":
-      celebrateRound(game);
-      break;
-    case "lost":
-      showStars(game);
-  }
+/** Where a round is. An online match may be a few steps further already. */
+type Moment = Pick<Match, "phase" | "phaseFrame">;
+
+/** Runs once for every step of a fight, and returns the credits it pays. */
+export function celebrate(game: Game, { phase, phaseFrame }: Moment): number {
+  if (phase === "ko") return celebrateRobot(game, phaseFrame);
+  if (phase === "lost") return showStars(game, phaseFrame);
+  if (phase === "point") celebrateRound(game, phaseFrame);
+  return 0;
 }
 
-function celebrateRobot(game: Game) {
+function celebrateRobot(game: Game, frame: number) {
   const { match, particles, random, crowd, mirror } = game;
-  const frame = match.phaseFrame;
   const robot = match.robot!;
   if (frame > 26 && frame % 9 === 0 && frame < 150) {
     particles.emit(particles.pictures.cloud, {
@@ -47,22 +44,28 @@ function celebrateRobot(game: Game) {
     crowd.cheer(1);
   }
   if (frame > 60 && frame % 34 === 0) crowd.cheer(0.8);
-  if (frame === 128) {
-    const receipt = earn(game, true);
-    if (match.mode === "solo") game.ui.set({ menu: victoryMenu(game, receipt) });
+  if (match.round === FOES.length - 1 && frame > 64 && frame < 900) dropConfetti(game, frame);
+  if (frame !== 128) return 0;
+  const receipt = earn(game, true);
+  if (match.mode === "solo") game.ui.set({ menu: victoryMenu(game, receipt) });
+  return receipt.total;
+}
+
+/** Between two friends, the big words and the cheering wait until both agree on who won. */
+function celebrateRound(game: Game, frame: number) {
+  const { match, crowd, you } = game;
+  const { roundWinner, champion } = match;
+  if (frame === 1) {
+    if (roundWinner === null) game.announce("A draw!", "go", 110);
+    else if (roundWinner === you) game.announce("Your round!", "won", 110);
+    else game.announce("Their round!", "lost", 110);
   }
-  if (match.round === FOES.length - 1 && frame > 64 && frame < 900) dropConfetti(game);
-}
-
-function celebrateRound(game: Game) {
-  const { match, crowd } = game;
-  const frame = match.phaseFrame;
   if (frame > 60 && frame % 34 === 0) crowd.cheer(0.8);
-  if (match.champion !== null && frame > 64) dropConfetti(game);
+  if (champion !== null && frame > 64) dropConfetti(game, frame);
 }
 
-function dropConfetti({ match, calm, particles, random, stage }: Game) {
-  if (match.phaseFrame % 3 || calm) return;
+function dropConfetti({ calm, particles, random, stage }: Game, frame: number) {
+  if (frame % 3 || calm) return;
   particles.emit(particles.pictures.chip, {
     x: stage.camera.position.x + (random.next() - 0.5) * 2.6,
     y: 1.55,
@@ -89,9 +92,8 @@ function victoryMenu(game: Game, receipt: Receipt): Menu {
 }
 
 /** Stars over whoever sits on the mat. */
-function showStars(game: Game) {
+function showStars(game: Game, frame: number) {
   const { match, particles, random, mirror } = game;
-  const frame = match.phaseFrame;
   if (frame > 50 && frame % 22 === 0) {
     for (const player of match.players) {
       if (player.state !== "sit") continue;
@@ -106,10 +108,11 @@ function showStars(game: Game) {
       });
     }
   }
-  if (frame !== 120) return;
+  if (frame !== 120) return 0;
   const receipt = earn(game, false);
   const { name, tip } = match.robot!.foe;
   if (match.mode === "solo") game.ui.set({ menu: { kind: "lost", foe: name, tip, receipt } });
+  return receipt.total;
 }
 
 /** Pays you for the round, and says what for. */

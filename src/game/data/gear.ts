@@ -196,6 +196,7 @@ export const GEAR: Record<GearId, Gear> = {
 
 /** Soft enough to swing at a friend. */
 export const SOFT_TOYS = ["pillow", "noodle", "hammer", "balloon", "bubble"] as const;
+export type SoftToy = (typeof SOFT_TOYS)[number];
 export const isSoftToy = (id: GearId | "bare") => (SOFT_TOYS as readonly string[]).includes(id);
 
 const BALLOON_COLOURS = ["#3f9cf5", "#ff6f9f", "#ffb02e"];

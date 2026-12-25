@@ -14,6 +14,7 @@ export class Actor implements Wearer {
   /** Whom he shows. Every match has new players. */
   player: Player;
   view!: FighterView;
+  outfit!: OutfitId;
   readonly gear: GearView;
   /** A little closer or further away, when two stand side by side. */
   depth = 0;
@@ -85,6 +86,7 @@ export class Actor implements Wearer {
   }
 
   dress(outfit: OutfitId) {
+    this.outfit = outfit;
     this.view.model.wardrobe.wear(outfit);
   }
 

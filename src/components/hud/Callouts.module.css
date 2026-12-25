@@ -8,6 +8,10 @@
   gap: 8px;
   pointer-events: none;
 }
+/* a friend's plate is in between */
+.lower {
+  margin-top: calc(clamp(42px, 7dvh, 56px) + 6px);
+}
 .combo {
   color: var(--yellow);
   font: 400 clamp(20px, 3.4dvh, 28px) / 1 var(--font-shout);

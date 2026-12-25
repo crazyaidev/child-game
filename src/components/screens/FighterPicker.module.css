@@ -1,13 +1,17 @@
 /* two pieces of the mat, locked together */
 .pair {
+  --tall: clamp(132px, 33dvh, 300px);
   display: grid;
   grid-template-columns: 1fr 1fr;
+}
+.low {
+  --tall: clamp(108px, 23dvh, 260px);
 }
 .fighter {
   --face: var(--ink-raised);
   --side: var(--ink-deep);
   position: relative;
-  height: clamp(132px, 33dvh, 300px);
+  height: var(--tall);
   overflow: clip;
   overflow-clip-margin: 24px;
   background: var(--face);
@@ -72,7 +76,10 @@
 }
 
 @media (max-aspect-ratio: 1/1) {
-  .fighter {
-    height: clamp(120px, 22dvh, 260px);
+  .pair {
+    --tall: clamp(120px, 22dvh, 260px);
+  }
+  .low {
+    --tall: clamp(104px, 16dvh, 220px);
   }
 }

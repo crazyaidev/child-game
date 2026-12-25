@@ -12,8 +12,19 @@ export const smoothstep = (value: number, from: number, to: number) =>
 
 export const ease = {
   inOut: (t: number) => t * t * (3 - 2 * t),
-  out: (t: number) => 1 - (1 - t) ** 3,
+  out: (t: number) => 1 - (1 - t) * (1 - t) * (1 - t),
 };
+
+/**
+ * Swings like `Math.sin`, but is made of plain arithmetic, which every browser rounds the same way. The fight itself
+ * uses only this one: in an online match, a difference in the last digit would grow.
+ */
+export function sway(angle: number) {
+  const turns = angle / (2 * PI);
+  const half = 2 * (turns - Math.floor(turns + 0.5));
+  const arc = 4 * half * (1 - Math.abs(half));
+  return arc + 0.225 * (arc * Math.abs(arc) - arc);
+}
 
 /** True when a box in front of an attacker touches a target standing at `targetX`. */
 export function boxHits(

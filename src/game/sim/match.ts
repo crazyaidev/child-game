@@ -10,7 +10,7 @@ import { Player, type Hand } from "./player";
 import { Random } from "./random";
 import { Robot } from "./robot";
 import { Shots } from "./shots";
-import { loadState, saveState, type State } from "./state";
+import { hash, loadState, saveState, type State } from "./state";
 import type { Target } from "./target";
 
 /** The wave that Big Clunk sends along the floor. */
@@ -33,13 +33,15 @@ const WAVE = {
 
 /** The most two may be apart, in metres. */
 export const APART = 2.05;
+/** How far two friends stand apart after a round, in metres. */
+const ELBOW_ROOM = 0.62;
 /** An online round starts this many steps early, while the card with both names is up. */
 export const CARD_STEPS = 140;
 /** How long a round against a friend may take, in steps. */
 const ROUND_STEPS = 60 * 60;
 export const ROUNDS_TO_WIN = 2;
 /** Steps an online result stays on the mat before the match goes on. */
-const RESULT_STEPS = 210;
+export const RESULT_STEPS = 210;
 /** Steps a player sits out when his partner is still up. */
 const REST_STEPS = 60 * 7;
 /** Against two, a robot can take more. */
@@ -181,18 +183,22 @@ export class Match {
     });
   }
 
-  /** Starts a match of two players, from the card with both names on. */
-  begin(bags: readonly Hand[][], round = 0) {
+  /**
+   * Starts a match of two players, behind the card with both names on.
+   *
+   * @param from where to go on, when a match has to be started again in the middle
+   */
+  begin(bags: readonly Hand[][], from: Partial<Pick<Match, "round" | "wins">> = {}) {
     this.bags = this.toysOnly ? this.players.map(() => [...SOFT_TOYS]) : bags;
-    this.wins = [0, 0];
+    this.wins = [...(from.wins ?? [0, 0])];
     this.steps = 0;
     for (const player of this.players) player.honey = player.bestCombo = player.dealt = 0;
-    this.nextRound(round, true);
+    this.nextRound(from.round ?? 0);
   }
 
-  private nextRound(round: number, withCard: boolean) {
+  private nextRound(round: number) {
     this.setUp(round, this.bags);
-    this.setPhase("intro", withCard ? -CARD_STEPS : 30);
+    this.setPhase("intro", -CARD_STEPS);
   }
 
   robotOut() {
@@ -213,6 +219,7 @@ export class Match {
   private finish(won: boolean) {
     if (this.phase !== "fight") return;
     this.setPhase(won ? "ko" : "lost");
+    for (const player of this.players) player.backIn = 0;
     this.pauseForEffect();
     this.fx.announce(won ? "Wound down!" : "Out of puff!", won ? "won" : "lost", 110);
     this.fx.sound(won ? "down" : "lose");
@@ -255,6 +262,7 @@ export class Match {
     players.forEach((player, i) => player.listen(inputs[i] ?? 0));
     if (this.hitStop > 0) {
       this.hitStop--;
+      this.standStill();
       return false;
     }
     for (const player of players) player.coolDown();
@@ -278,6 +286,15 @@ export class Match {
     return true;
   }
 
+  /** So nothing is drawn between two places. */
+  private standStill() {
+    for (const thing of [...this.players, this.robot, ...this.shots.list]) {
+      if (!thing) continue;
+      thing.previousX = thing.x;
+      thing.previousY = thing.y;
+    }
+  }
+
   private stepPhase() {
     const { phaseFrame: frame, players, robot } = this;
     switch (this.phase) {
@@ -296,7 +313,7 @@ export class Match {
         if (frame === 24) this.slow = 1;
         if (frame === 62) for (const player of players) player.go("win");
         if (this.mode === "team" && frame === RESULT_STEPS) {
-          if (this.round < FOES.length - 1) this.nextRound(this.round + 1, true);
+          if (this.round < FOES.length - 1) this.nextRound(this.round + 1);
           else this.setPhase("over");
         }
         break;
@@ -309,15 +326,24 @@ export class Match {
         if (frame === 24) this.slow = 1;
         if (frame === 62 && this.roundWinner !== null) players[this.roundWinner].go("win");
         if (frame !== RESULT_STEPS) break;
-        if (this.champion === null) this.nextRound(this.round + 1, false);
-        else this.setPhase("over");
+        if (this.champion === null) this.nextRound(this.round + 1);
+        else {
+          this.setPhase("over");
+          // it was only a toy fight: in the end they both cheer
+          for (const player of players) player.go("win");
+        }
     }
   }
 
   private stepIntro() {
     const { phaseFrame: frame, players, robot, fx } = this;
     const alone = this.mode === "solo";
-    if (!alone && frame === 0) for (const player of players) player.go("bow");
+    if (!alone && frame === 0) {
+      // friends bow once, not before every round
+      if (this.mode === "versus" && this.round > 0) this.phaseFrame = 70;
+      else for (const player of players) player.go("bow");
+      return;
+    }
     const { asked } = players[0].input;
     const impatient = alone && (asked.punch > 0 || asked.kick > 0);
     if (frame === 78) fx.announce("Ready?", "go", 36);
@@ -354,6 +380,7 @@ export class Match {
   }
 
   private separatePlayers(a: Player, b: Player) {
+    if (this.phase === "point" || this.phase === "over") this.makeRoom(a, b);
     const needed = a.fighter.bodyWidth + b.fighter.bodyWidth;
     const apart = b.x - a.x;
     const level = Math.abs(a.y - b.y) < 0.45;
@@ -364,6 +391,17 @@ export class Match {
       b.x += overlap / 2;
     }
     limitGap(a, b, APART);
+  }
+
+  /** After a round they step away from each other, so nobody cheers on top of somebody who sits. */
+  private makeRoom(a: Player, b: Player) {
+    const apart = b.x - a.x;
+    const missing = ELBOW_ROOM - Math.abs(apart);
+    if (missing <= 0) return;
+    const step = Math.min(missing, 0.012) * (Math.sign(apart) || 1);
+    // whoever stands at the edge of the mat stays there, and the other one moves
+    a.x -= step / 2;
+    b.x += step / 2;
   }
 
   private stepWaves() {
@@ -427,9 +465,7 @@ export class Match {
     parts.push(x, y, vx, hp, state, frame);
     for (const p of this.players) parts.push(p.x, p.y, p.vx, p.vy, p.hp, p.honey, p.state, p.frame);
     for (const shot of this.shots.list) parts.push(shot.x, shot.y);
-    let sum = 2166136261;
-    for (const letter of parts.join()) sum = Math.imul(sum ^ letter.charCodeAt(0), 16777619);
-    return sum >>> 0;
+    return hash(parts.join());
   }
 }
 

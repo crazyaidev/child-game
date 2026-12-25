@@ -34,9 +34,14 @@
 .tiles .yellow text {
   fill: var(--ink);
 }
+/* a free place, with the outline of the tile that goes there */
 .blank {
-  --tile: var(--ink-raised);
+  --tile: var(--ink-deep);
   --tile-side: var(--ink-deep);
+}
+.blank .face {
+  stroke: var(--ink-line);
+  stroke-width: 2.5;
 }
 .tiles .blank text {
   fill: var(--ink-line);

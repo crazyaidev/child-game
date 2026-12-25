@@ -1,5 +1,5 @@
 import { FIGHTERS } from "../data/fighters";
-import { AMMO_IDS, fullAmmo, GEAR, isSoftToy, noRefill } from "../data/gear";
+import { AMMO_IDS, fullAmmo, GEAR, isSoftToy, noRefill, type SoftToy } from "../data/gear";
 import { MOVES, type AttackKey, type Move, type MoveId } from "../data/moves";
 import { boxHits, FRAME, lerp } from "../math";
 import type { Facing, FighterId, GearId } from "../types";
@@ -52,8 +52,8 @@ const ATTACK_KEYS = ["punch", "kick"] as const;
 const TOY_FIGHT = {
   /** Hits in a row until he falls over, so nobody gets stuck in a combo. */
   comboLimit: 4,
-  /** Share of a toy's usual damage. */
-  damage: 0.8,
+  /** Share of a toy's usual damage, so that nobody has to pick the same one. */
+  damage: { pillow: 0.84, noodle: 0.88, hammer: 0.7, balloon: 1.1, bubble: 1.06 },
   /** Steps in a bubble. Every press takes some off. */
   bubble: 100,
   struggle: 7,
@@ -723,7 +723,8 @@ export class Player implements Target {
     if (wasTrapped) this.burst();
     if (move.soak) this.wet = Math.max(this.wet, 130);
     by.addToCombo(70);
-    const scaled = move.damage * TOY_FIGHT.damage * Math.max(0.5, 1 - 0.1 * (by.combo - 1));
+    const share = TOY_FIGHT.damage[(shot?.gear ?? by.hand) as SoftToy];
+    const scaled = move.damage * share * Math.max(0.5, 1 - 0.1 * (by.combo - 1));
     const damage = Math.max(1, Math.round(scaled)) + (wasTrapped ? 6 : 0);
     this.hp = Math.max(0, this.hp - damage);
     by.dealt += damage;

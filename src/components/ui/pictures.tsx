@@ -46,6 +46,9 @@ const PORTRAITS: Record<OutfitId | FoeKind, StaticImageData> = {
   clunk,
 };
 
+export const isRobot = (looks: OutfitId | FoeKind): looks is FoeKind =>
+  !OUTFIT_IDS.includes(looks as OutfitId);
+
 /** Somebody from the waist up: a fighter in an outfit, or a robot. */
 export const Portrait = ({ of, className }: { of: OutfitId | FoeKind; className?: string }) => (
   <Image

@@ -1,8 +1,10 @@
 import type { Foe, FoeKind } from "./data/foes";
 import type { Ammo } from "./data/gear";
+import type { Seat, Settings } from "./online/messages";
+import type { RoomProblem } from "./online/rooms";
 import { creditsOf, NEW_SAVE, type Save } from "./save";
 import type { Hand } from "./sim/player";
-import type { Action, FighterId, ItemId, OutfitId, ShopTab, Tone } from "./types";
+import type { Action, FighterId, ItemId, Mode, OutfitId, ShopTab, Tone } from "./types";
 
 /* What the game tells the interface. The game writes it, React reads it. */
 
@@ -15,15 +17,27 @@ export type Menu =
   | { kind: "title" }
   | { kind: "setup" }
   | { kind: "controls"; from: Menu }
-  | { kind: "paused"; practice: boolean }
+  | { kind: "paused"; during: "fight" | "practice" | "online" }
   | { kind: "won"; foe: string; next: Pick<Foe, "kind" | "name" | "tip">; receipt: Receipt }
   | { kind: "champion"; seconds: number; bestSeconds: number; bestCombo: number; receipt: Receipt }
   | { kind: "lost"; foe: string; tip: string; receipt: Receipt }
-  | { kind: "shop"; tab: ShopTab; picked: ItemId };
+  | { kind: "shop"; tab: ShopTab; picked: ItemId }
+  /** Playing with a friend, from finding each other to choosing fighters. */
+  | { kind: "friend" }
+  /** The end of a match with a friend. `foe` is the last robot, and `wins` are yours and his. */
+  | {
+      kind: "together";
+      won: boolean;
+      foe: string | null;
+      wins: readonly [number, number];
+      receipt: Receipt;
+    };
 
 /** Shown before a round: who fights whom. */
 export interface VersusCard {
   left: Contender;
+  /** A friend who fights on the same side. */
+  partner?: Contender;
   right: Contender;
   text: string;
   /** It is on its way out, and the fight can be seen again. */
@@ -53,7 +67,7 @@ export interface SideState {
   backIn: number;
 }
 
-const NOBODY: SideState = {
+export const NOBODY: SideState = {
   name: "",
   hp: 1,
   honey: null,
@@ -82,6 +96,11 @@ export interface UiState {
   you: SideState;
   /** Whoever is on the other side: a robot, or a friend. */
   foe: SideState;
+  /** A friend on your side. */
+  partner: SideState | null;
+  mode: Mode;
+  /** Seconds left in a round between two friends. */
+  clock: number;
   /** Changes whenever the robot's face has to be drawn again. */
   foeFace: string;
   bag: readonly Hand[];
@@ -97,7 +116,55 @@ export interface UiState {
   callout: string;
   /** Lit up in the key guide. */
   pressed: Readonly<Partial<Record<Action | "swap", boolean>>>;
+
+  online: OnlineState;
 }
+
+export type OnlineProblem =
+  | RoomProblem
+  /** Nobody came into your room for a long time. */
+  | "expired"
+  /** The room is there, but its host doesn't react. */
+  | "no-answer"
+  /** The two networks don't let the browsers reach each other. */
+  | "no-way"
+  | "other-version"
+  | "left"
+  | "lost"
+  /** The friend's fighter didn't arrive. */
+  | "download"
+  /** This browser can't connect to another one. */
+  | "unsupported";
+
+/** Playing with a friend. */
+export interface OnlineState {
+  /** At the door you open a room or enter a code. Together you choose fighters, and play. */
+  stage: "door" | "opening" | "waiting" | "joining" | "together";
+  /** The code of the room, or what you typed so far. */
+  code: string;
+  problem: OnlineProblem | null;
+  /** You opened the room, so you decide what is played. */
+  host: boolean;
+  settings: Settings;
+  ready: boolean;
+  friend: Seat | null;
+  /** What has arrived of the fighter your friend has picked, in percent. */
+  fetching: number | null;
+  /** The match stands still: your friend has paused, or nothing arrives from him. */
+  held: "away" | "silent" | null;
+}
+
+export const NOT_ONLINE: OnlineState = {
+  stage: "door",
+  code: "",
+  problem: null,
+  host: false,
+  settings: { mode: "versus", level: 1 },
+  ready: false,
+  friend: null,
+  fetching: null,
+  held: null,
+};
 
 export const INITIAL_UI: UiState = {
   failure: null,
@@ -111,6 +178,9 @@ export const INITIAL_UI: UiState = {
   roundLabel: "",
   you: NOBODY,
   foe: NOBODY,
+  partner: null,
+  mode: "solo",
+  clock: 0,
   foeFace: "",
   bag: ["bare"],
   hand: "bare",
@@ -120,6 +190,7 @@ export const INITIAL_UI: UiState = {
   combo: 0,
   callout: "",
   pressed: {},
+  online: NOT_ONLINE,
 };
 
 export class UiStore {

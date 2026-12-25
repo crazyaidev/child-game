@@ -26,6 +26,13 @@
   flex-direction: row-reverse;
   text-align: right;
 }
+.partner {
+  --tile: clamp(42px, 7dvh, 56px);
+  --who: var(--green);
+  --who-deep: var(--green-deep);
+  width: min(76%, 420px);
+  margin-top: 12px;
+}
 .tile {
   position: relative;
   z-index: 1;
@@ -125,12 +132,25 @@
   }
 }
 
-.honey {
+.below {
   position: absolute;
   inset: calc(var(--tile) * 0.74) 0 auto 10px;
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.mirrored .below {
+  inset-inline: 0 10px;
+  flex-direction: row-reverse;
+}
+.honey {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+}
+.mirrored .honey {
+  flex-direction: row-reverse;
 }
 .honey > div {
   flex: 0 1 260px;
@@ -142,6 +162,9 @@
 }
 .honey i {
   background: var(--yellow);
+}
+.mirrored .honey i {
+  transform-origin: 100% 50%;
 }
 .honey span {
   padding: 1px 8px;
@@ -161,6 +184,39 @@
   }
 }
 
+/* a round won is a knob that is plugged in */
+.wins {
+  display: flex;
+  gap: 5px;
+}
+.mirrored .wins {
+  flex-direction: row-reverse;
+}
+.wins i {
+  width: clamp(15px, 2.4dvh, 20px);
+  aspect-ratio: 1;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ink-raised);
+}
+.wins .won {
+  background: var(--yellow);
+  animation: plug 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes plug {
+  from {
+    scale: 2.4;
+  }
+}
+.back {
+  padding: 1px 8px;
+  border-radius: 5px;
+  background: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .middle {
   display: grid;
   justify-items: center;
@@ -175,14 +231,48 @@
   font-weight: 700;
   white-space: nowrap;
 }
+.clock {
+  min-width: 2.1em;
+  margin-bottom: -4px;
+  padding: 0.12em 0.3em 0.16em;
+  border-radius: 10px;
+  background: var(--ink);
+  font: 400 clamp(26px, 5dvh, 42px) / 1 var(--font-shout);
+  text-align: center;
+}
+.hurry {
+  background: var(--red);
+}
 .buttons {
   display: flex;
   gap: 8px;
 }
 
+/* the pieces under the health bars say it as well */
+@media (max-height: 480px) {
+  .minor {
+    display: none;
+  }
+}
 @media (max-width: 700px) {
   .hud {
     --tile: 54px;
+    gap: 6px;
+  }
+  .clock {
+    padding: 4px 6px 5px;
+    border-radius: 7px;
+    font-size: 21px;
+  }
+  .below {
+    gap: 6px;
+  }
+  .wins {
+    gap: 3px;
+  }
+  .wins i {
+    width: 12px;
+    border-width: 2px;
   }
   .middle {
     position: relative;
