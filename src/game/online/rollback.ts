@@ -1,5 +1,5 @@
 import { clamp } from "../math";
-import { stillHeld, type InputBits } from "../sim/input";
+import { justPressed, stillHeld, type InputBits } from "../sim/input";
 import type { Match, MatchState } from "../sim/match";
 import type { Phase } from "../types";
 import type { StepPacket } from "./packets";
@@ -113,7 +113,7 @@ export class Rollback {
     const until = this.now + this.delay;
     // the delay has become shorter, so there is input for this step already
     if (mine.length > until) {
-      this.leftOver |= bits & ~0xff;
+      this.leftOver |= justPressed(bits);
       return;
     }
     while (mine.length < this.now) mine.push(0);

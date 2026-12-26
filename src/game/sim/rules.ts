@@ -6,7 +6,7 @@ import { LEVELS } from "../data/levels";
 import { hash } from "./state";
 
 /** Raise this when the code of the fight changes. Changes to the numbers in `data` are noticed without it. */
-const VERSION = 3;
+const VERSION = 4;
 
 const fighters = Object.values(FIGHTERS).map(
   ({ tall, halfWidth, bodyWidth, stride, walk, dash, jump, takes, swings, skills }) => [

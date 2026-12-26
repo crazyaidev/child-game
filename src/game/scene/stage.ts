@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { lerp } from "../math";
 import { paint, throwAway } from "./parts";
 import type { PlaceLight } from "./place";
 
@@ -97,6 +98,36 @@ export class Stage {
     renderer.toneMappingExposure = light.exposure;
   }
 
+  /**
+   * Mixes another light into that of the place.
+   *
+   * @param share 0 is the place as it is, and 1 is only the other light
+   */
+  mixLight(other: PlaceLight, share: number) {
+    const { light, scene, renderer } = this;
+    if (!light) return;
+    for (const [lamp, own, to] of [
+      [this.sun, light.sun, other.sun],
+      [this.fill, light.fill, other.fill],
+      [this.rim, light.rim, other.rim],
+    ] as const) {
+      lamp.color.set(own.colour).lerp(tint.set(to.colour), share);
+      lamp.intensity = lerp(own.strength, to.strength, share);
+      lamp.position.set(...own.from).lerp(place.set(...to.from), share);
+    }
+    // light that comes from behind grazes the fighters, and would throw a net of small shadows on them
+    this.sun.shadow.intensity = 1 - share;
+    scene.environmentIntensity = lerp(light.around.strength, other.around.strength, share);
+    renderer.toneMappingExposure = lerp(light.exposure, other.exposure, share);
+  }
+
+  /** The lamps also shine in pictures that only show some of what is there. */
+  lampsShowOn(...layers: number[]) {
+    for (const lamp of [this.sun, this.fill, this.rim]) {
+      for (const layer of layers) lamp.layers.enable(layer);
+    }
+  }
+
   /** The haze lies behind the fighters, however far away the camera is. */
   hazeFor(distance: number) {
     if (!this.light) return;
@@ -136,6 +167,9 @@ export class Stage {
     this.canvas.remove();
   }
 }
+
+const tint = new THREE.Color();
+const place = new THREE.Vector3();
 
 /** What shines on somebody from all sides, and shows in whatever is polished. */
 function surround(renderer: THREE.WebGLRenderer, { above, level, below }: PlaceLight["around"]) {

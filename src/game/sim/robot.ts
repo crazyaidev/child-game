@@ -8,6 +8,7 @@ import { gearIn, type Player } from "./player";
 import type { Shot } from "./shots";
 import { loadState, saveState, type State } from "./state";
 import type { Target } from "./target";
+import { drainAt, TRANCE_SHARE } from "./trance";
 
 export type RobotState =
   | "free"
@@ -156,6 +157,11 @@ export class Robot implements Target {
     this.level = this.match.robotLevel;
     this.maxHp = Math.round(this.foe.hp * this.level.hp * this.match.robotStrength);
     this.hp = Math.max(this.hp > 0 ? 1 : 0, Math.round(this.maxHp * share));
+  }
+
+  /** No health left. */
+  get out() {
+    return this.hp <= 0;
   }
 
   get height() {
@@ -1069,5 +1075,32 @@ export class Robot implements Target {
       this.hitHigh = move.height[0] > 0.3;
       this.vx = away * push * (1 + 0.1 * by.combo) * (heavySet ? 0.75 : 1);
     }
+  }
+
+  /* ---------------- in the water ---------------- */
+
+  float(x: number, y: number, lifted: boolean) {
+    this.x = x;
+    this.y = y;
+    if (!lifted) return;
+    if (this.state === "air") this.frame++;
+    else {
+      this.attack = this.plan = this.stepping = null;
+      this.vx = this.vy = this.juggled = 0;
+      this.go("air");
+    }
+  }
+
+  drain(step: number, by: Player) {
+    const lost = drainAt(step, this.maxHp * TRANCE_SHARE);
+    this.hp = Math.max(0, this.hp - lost);
+    by.dealt += lost;
+    if (this.match.practice && this.hp <= 0) this.hp = this.maxHp;
+  }
+
+  drop(by: Player) {
+    this.vx = by.facing * 0.5;
+    this.vy = 0;
+    if (this.out) this.match.robotOut();
   }
 }

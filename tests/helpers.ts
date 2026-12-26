@@ -2,7 +2,7 @@ import { pack, unpack } from "@/game/online/packets";
 import { Rollback, type Moment } from "@/game/online/rollback";
 import { SteadyEffects } from "@/game/online/steady-effects";
 import { NO_EFFECTS, type Effects } from "@/game/sim/effects";
-import { ACTIONS, type InputBits } from "@/game/sim/input";
+import { ACTIONS, askForTrance, type InputBits } from "@/game/sim/input";
 import { Match, type MatchOptions } from "@/game/sim/match";
 import type { Hand } from "@/game/sim/player";
 import { Random } from "@/game/sim/random";
@@ -27,7 +27,11 @@ export class Masher {
   private held = 0;
   private readonly random: Random;
 
-  constructor(seed: number) {
+  /** @param asks for the technique that is on no list, about every ten seconds */
+  constructor(
+    seed: number,
+    private readonly asks = false,
+  ) {
     this.random = new Random(seed);
   }
 
@@ -44,6 +48,7 @@ export class Masher {
       }
     });
     if (random.next() < 0.004) bits |= (1 + Math.floor(random.next() * 6)) << (2 * ACTIONS.length);
+    if (this.asks && random.next() < 0.0016) bits |= askForTrance;
     return bits | this.held;
   }
 }
@@ -90,10 +95,18 @@ interface Options extends Pick<MatchOptions, "mode"> {
   drift?: readonly [number, number];
 }
 
-/** Starts a match the way both browsers do. */
+/** Starts a match the way both browsers do. Only the host knows the technique that is on no list. */
 export function startMatch(mode: MatchOptions["mode"], seed: number, effects?: Effects) {
   const random = new Random(seed);
-  const match = new Match({ mode, level: 1, fighters: ["kid", "grownup"], random, effects });
+  const gifted = [true, false];
+  const match = new Match({
+    mode,
+    level: 1,
+    fighters: ["kid", "grownup"],
+    random,
+    effects,
+    gifted,
+  });
   match.begin(BAGS);
   return match;
 }
@@ -123,7 +136,7 @@ export function playTogether({ mode, line, seed, steps, drift = [0, 0] }: Option
   });
 
   const luck = new Random(seed * 77 + 5);
-  const mashers = [new Masher(seed * 3 + 1), new Masher(seed * 5 + 2)];
+  const mashers = [new Masher(seed * 3 + 1, true), new Masher(seed * 5 + 2, true)];
   const behind = [0, 0];
   let air: { arrives: number; to: Side; data: ArrayBuffer }[] = [];
   const done = () => sides.every(({ moments }) => moments.length >= steps);

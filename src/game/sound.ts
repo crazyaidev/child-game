@@ -23,6 +23,9 @@ type Hiss = (
   filter?: BiquadFilterType,
 ) => void;
 
+/** Voices that come and go slowly. When the pitch slides, it is the wind instead. */
+type Swell = (from: number, to: number, seconds: number, volume?: number, delay?: number) => void;
+
 const SOUNDS = {
   /** A sleeve cuts through the air. */
   whoosh(tone, hiss) {
@@ -226,16 +229,69 @@ const SOUNDS = {
     hiss(1400, 500, 0.34, 0.3, 0.8, 0.12);
     tone(90, 60, 0.2, "sine", 0.4);
   },
+  /** Night falls: a singing bowl, and the wind over a lake. This and the next four ring out in a wide hall. */
+  dusk(tone, hiss, swell) {
+    [98, 98.7, 269, 271.4, 512, 516].forEach((f, i) =>
+      tone(f, f * 0.998, 3.4 - i * 0.3, "sine", [0.15, 0.12, 0.075, 0.06, 0.03, 0.022][i]),
+    );
+    hiss(1900, 700, 0.09, 0.05, 1.2);
+    swell(240, 760, 1.6, 0.1, 0.1);
+    swell(55, 55, 2.5, 0.075, 0.1);
+    swell(82.4, 82.4, 2.4, 0.045, 0.2);
+  },
+  /** The flowers open: a run up the strings, and voices behind it. */
+  blossom(tone, hiss, swell) {
+    const scale = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24, 27, 29, 31];
+    scale.forEach((semitones, i) => {
+      const f = 220 * 2 ** (semitones / 12);
+      const at = i * 0.088 + 0.018 * (i % 2);
+      tone(f * 1.004, f, 1.25 - 0.045 * i, "triangle", 0.085 - 0.0025 * i, at);
+      tone(f * 2.003, f * 2, 0.6, "sine", 0.03, at);
+      hiss(4200, 3000, 0.012, 0.025, 1, at);
+    });
+    [220, 261.6, 329.6].forEach((f, i) => swell(f, f, 1.4, 0.035 - 0.007 * i, 0.05 * i));
+  },
+  /** One finger touches the water. */
+  drop(tone) {
+    [0, 0.19, 0.35].forEach((at, i) => {
+      const volume = 0.42 / 2.4 ** i;
+      tone(560 + 60 * i, 1420 + 120 * i, 0.085, "sine", volume, at);
+      tone(1420 + 120 * i, 1250, 0.24, "sine", volume * 0.3, at + 0.05);
+    });
+  },
+  /** The water stands up, and carries somebody. */
+  surge(tone, hiss, swell) {
+    tone(76, 31, 1.5, "sine", 0.85);
+    tone(152, 50, 0.5, "sine", 0.4);
+    hiss(240, 2700, 0.5, 0.5, 0.5, 0, "lowpass");
+    hiss(2700, 700, 1.6, 0.16, 0.5, 0.45, "lowpass");
+    [110, 165, 220, 330, 494].forEach((f, i) => swell(f, f, 2.3, 0.07 - 0.009 * i, 0.03 * i));
+    [880, 1047, 1319, 1568, 1760, 2093, 2637, 3136].forEach((f, i) =>
+      tone(f, f * 0.999, 1.7 - 0.12 * i, "sine", 0.06, 0.24 + i * 0.115),
+    );
+  },
+  /** It lets go of him, and the day comes back. */
+  ebb(tone, hiss, swell) {
+    hiss(2300, 240, 1.1, 0.22, 0.5, 0, "lowpass");
+    tone(118, 42, 0.6, "sine", 0.7, 0.3);
+    hiss(500, 3400, 0.16, 0.34, 0.6, 0.3);
+    hiss(3400, 900, 0.7, 0.18, 0.6, 0.44);
+    [98, 98.7, 269].forEach((f, i) => tone(f, f * 0.998, 3.6, "sine", 0.14 / (i + 1), 0.32));
+    swell(220, 220, 1.6, 0.03, 0.1);
+  },
   /** A stamp comes down on paper. */
   seal(tone, hiss) {
     tone(140, 48, 0.16, "sine", 0.9);
     hiss(900, 260, 0.1, 0.5, 0.7, 0, "lowpass");
   },
-} satisfies Record<string, (tone: Tone, hiss: Hiss) => void>;
+} satisfies Record<string, (tone: Tone, hiss: Hiss, swell: Swell) => void>;
 
 export type SoundId = keyof typeof SOUNDS;
 
 const VOLUME = 0.8;
+const BAND_VOLUME = 0.17;
+/** What rings out in a wide hall. */
+const IN_THE_HALL: readonly SoundId[] = ["dusk", "blossom", "drop", "surge", "ebb"];
 
 /**
  * The tune: strings, a flute, and in a fight the drums. Notes are semitones above A, on a scale of five notes; -1 is
@@ -271,15 +327,18 @@ const SIXTEENTH = 60 / 92 / 4;
 
 /** What exists once the browser lets the page make sound. */
 interface Desk {
-  context: AudioContext;
+  context: BaseAudioContext;
   master: GainNode;
   band: GainNode;
   noise: AudioBuffer;
+  /** Whatever goes in here echoes for a while. It takes a moment to build, so it is only made when it is needed. */
+  hall?: AudioNode;
 }
 
 export class Sound {
   on = true;
-  private desk: Desk | null = null;
+  private desk: (Desk & { context: AudioContext }) | null = null;
+  private hushed = false;
   private nextNoteAt = 0;
   private beat = 0;
 
@@ -301,10 +360,21 @@ export class Sound {
   play(id: SoundId) {
     const { desk } = this;
     if (!desk || !this.on) return;
+    const output = IN_THE_HALL.includes(id) ? (desk.hall ??= wideHall(desk)) : desk.master;
     SOUNDS[id](
-      (...note) => playTone(desk, desk.master, ...note),
-      (...note) => playHiss(desk, desk.master, ...note),
+      (...note) => playTone(desk, output, ...note),
+      (...note) => playHiss(desk, output, ...note),
+      (...note) => playSwell(desk, output, ...note),
     );
+  }
+
+  /** The band falls silent for a while. */
+  hush(hushed: boolean) {
+    const { desk } = this;
+    if (!desk || hushed === this.hushed) return;
+    this.hushed = hushed;
+    const { band, context } = desk;
+    band.gain.setTargetAtTime(hushed ? 0 : BAND_VOLUME, context.currentTime, hushed ? 0.09 : 0.7);
   }
 
   /**
@@ -330,7 +400,7 @@ export class Sound {
   }
 }
 
-function createDesk(volume: number): Desk {
+function createDesk(volume: number) {
   const context = new AudioContext();
   // a compressor, then a soft ceiling, so a busy fight never crackles
   const compressor = context.createDynamicsCompressor();
@@ -347,12 +417,40 @@ function createDesk(volume: number): Desk {
   master.gain.value = volume;
   master.connect(compressor);
   const band = context.createGain();
-  band.gain.value = 0.17;
+  band.gain.value = BAND_VOLUME;
   band.connect(master);
   const noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
   const samples = noise.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
   return { context, master, band, noise };
+}
+
+/** Stone walls, far away: every sound comes back a thousand times, softer and duller. */
+function wideHall({ context, master }: Desk) {
+  const seconds = 3.2;
+  const { sampleRate } = context;
+  const echo = context.createBuffer(2, Math.round(seconds * sampleRate), sampleRate);
+  for (let side = 0; side < 2; side++) {
+    const samples = echo.getChannelData(side);
+    let dull = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const age = i / samples.length;
+      const brightness = 0.5 * (1 - age) ** 2 + 0.05;
+      dull += (Math.random() * 2 - 1 - dull) * brightness;
+      // the first echoes take a moment to come back
+      samples[i] = dull * (1 - age) ** 3.2 * Math.min(1, i / (0.012 * sampleRate));
+    }
+  }
+  const input = context.createGain();
+  const walls = context.createConvolver();
+  walls.buffer = echo;
+  const wet = context.createGain();
+  wet.gain.value = 0.85;
+  const dry = context.createGain();
+  dry.gain.value = 0.72;
+  input.connect(dry).connect(master);
+  input.connect(walls).connect(wet).connect(master);
+  return input;
 }
 
 function playTone(
@@ -397,6 +495,43 @@ function playHiss(
   source.connect(filter).connect(envelope).connect(output);
   source.start(start, Math.random() * 0.8);
   source.stop(start + seconds + 0.03);
+}
+
+function playSwell(
+  desk: Desk,
+  output: AudioNode,
+  ...[from, to, seconds, volume = 0.2, delay = 0]: Parameters<Swell>
+) {
+  const { context, noise } = desk;
+  const start = context.currentTime + delay;
+  const envelope = context.createGain();
+  envelope.gain.setValueAtTime(0, start);
+  envelope.gain.linearRampToValueAtTime(volume, start + seconds * 0.55);
+  envelope.gain.linearRampToValueAtTime(0, start + seconds);
+  envelope.connect(output);
+  if (from !== to) {
+    const wind = context.createBufferSource();
+    wind.buffer = noise;
+    wind.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = 1.4;
+    filter.frequency.setValueAtTime(from, start);
+    filter.frequency.exponentialRampToValueAtTime(to, start + seconds);
+    wind.connect(filter).connect(envelope);
+    wind.start(start);
+    wind.stop(start + seconds + 0.03);
+    return;
+  }
+  // three voices that are never quite in tune sound like more
+  for (const off of [0.9965, 1, 1.0042]) {
+    const voice = context.createOscillator();
+    voice.type = off === 1 ? "triangle" : "sine";
+    voice.frequency.value = from * off;
+    voice.connect(envelope);
+    voice.start(start);
+    voice.stop(start + seconds + 0.03);
+  }
 }
 
 /** A bamboo flute: it swells, and after a moment it trembles. */

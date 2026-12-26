@@ -36,7 +36,7 @@ export class SharedMatch {
     private readonly me: number,
     onMismatch: () => void,
   ) {
-    const { players, mode, level, seed, round, wins } = start;
+    const { players, mode, level, seed, round, wins, gifted } = start;
     const effects = new SteadyEffects(game.effects);
     this.match = new Match({
       mode,
@@ -44,6 +44,7 @@ export class SharedMatch {
       fighters: players.map(({ fighter }) => fighter),
       random: new Random(seed),
       effects,
+      gifted,
     });
     this.match.begin(
       players.map(({ gear }): Hand[] => ["bare", ...gear]),

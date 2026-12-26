@@ -9,6 +9,7 @@ import { Announcer } from "./hud/Announcer";
 import { Hud } from "./hud/Hud";
 import { CurrentScreen } from "./screens/CurrentScreen";
 import { LoadingScreen } from "./screens/LoadingScreen";
+import { GiftNotice } from "./ui/GiftNotice";
 import { VersusCard } from "./versus/VersusCard";
 
 /** The code in an invitation link. It leaves the address bar, so reloading the page starts afresh. */
@@ -64,6 +65,7 @@ export function GameScreen() {
             <Announcer />
             <CurrentScreen />
             <VersusCard />
+            <GiftNotice />
           </>
         ) : (
           <LoadingScreen />

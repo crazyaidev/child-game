@@ -45,6 +45,33 @@
 .super i {
   color: var(--gold);
 }
+/* Said quietly, below the picture. */
+.whisper {
+  position: absolute;
+  bottom: 4dvh;
+  color: #f6edd8;
+  font-size: clamp(17px, 2vw, 27px);
+  font-stretch: 112%;
+  font-weight: 480;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 18px rgb(8 20 28 / 0.9);
+  animation: whisper 2.5s 1.25s ease-in-out both;
+}
+@media (height <= 480px) {
+  .whisper {
+    bottom: 2dvh;
+  }
+}
+@keyframes whisper {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  22%,
+  74% {
+    opacity: 1;
+  }
+}
 @keyframes sweep {
   from {
     clip-path: inset(0 100% 0 0);

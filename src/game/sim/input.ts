@@ -19,17 +19,20 @@ export const BUTTONS: readonly Button[] = ["lightPunch", "heavyPunch", "lightKic
 const COUNT = ACTIONS.length;
 const HELD = (1 << COUNT) - 1;
 const SWAP = 2 * COUNT;
+const TRANCE = 1 << (SWAP + 3);
 const bitOf = (action: Action) => 1 << ACTIONS.indexOf(action);
 
 /**
  * What one player does in one step, packed into a number that is cheap to send. Bits 0 to 10 are the actions he holds
  * down, bits 11 to 21 the ones he has just pressed, and the three after that ask for something from his bag:
- * 1 is the next thing, from 2 on it is a place in the bag.
+ * 1 is the next thing, from 2 on it is a place in the bag. Bit 25 is for somebody who knows how, see `trance.ts`.
  */
 export type InputBits = number;
 
 /** The same keys still held, with nothing new pressed. The best guess for a step that hasn't arrived yet. */
 export const stillHeld = (bits: InputBits): InputBits => bits & HELD;
+/** Only what is new in this step. */
+export const justPressed = (bits: InputBits): InputBits => bits & ~HELD;
 
 const LEFTS = 1 | (1 << COUNT);
 /** The same keys on a mat that is turned round: left is right, and right is left. */
@@ -43,12 +46,16 @@ export const bitsFor = (held: readonly Action[], pressed: readonly Action[] = []
 
 /** Asks for something from the bag, by its place in it. */
 export const swapTo = (place: number): InputBits => (place + 2) << SWAP;
+/** Asks for the technique that is on no list. */
+export const askForTrance: InputBits = TRANCE;
 
 /** What he wants to do next. */
 export type Wish = Button | "special1" | "special2" | "special3" | "throw" | "super";
 
 /** How long a press still counts, in steps, so pressing a little early works. */
 const PATIENCE = 10;
+/** And for the technique that is on no list. It waits until he is on his feet again. */
+const LONG_PATIENCE = 90;
 /** Light punch and light kick within this many steps are a throw. */
 const TOGETHER = 4;
 /** The longest a direction may take in the middle of a command, and the longest pause before the button. */
@@ -89,6 +96,7 @@ export class Input {
   private wishFor = 0;
   /** Steps in which he still wants to jump. */
   private jumpFor = 0;
+  private tranceFor = 0;
   /** The way he wants to dash, for as many steps: -1 is left, 1 is right. */
   private dashTo = 0;
   private dashFor = 0;
@@ -114,6 +122,11 @@ export class Input {
     trail.push(this.clock * 10 + pad);
     if (trail.length > 14) trail.shift();
     this.noticeDash();
+  }
+
+  /** Whether he asks for the technique that is on no list. */
+  static trance(bits: InputBits) {
+    return (bits & TRANCE) !== 0;
   }
 
   /** Every press in these bits. */
@@ -148,6 +161,14 @@ export class Input {
 
   wantToJump() {
     this.jumpFor = PATIENCE;
+  }
+
+  wantTrance() {
+    this.tranceFor = LONG_PATIENCE;
+  }
+
+  get wantsTrance() {
+    return this.tranceFor > 0;
   }
 
   /** Holding up jumps again and again. */
@@ -221,12 +242,13 @@ export class Input {
   step() {
     if (this.wishFor > 0 && --this.wishFor === 0) this.wish = null;
     if (this.jumpFor > 0) this.jumpFor--;
+    if (this.tranceFor > 0) this.tranceFor--;
     if (this.dashFor > 0 && --this.dashFor === 0) this.dashTo = 0;
   }
 
   forget() {
     this.wish = null;
-    this.wishFor = this.jumpFor = this.dashFor = this.dashTo = 0;
+    this.wishFor = this.jumpFor = this.tranceFor = this.dashFor = this.dashTo = 0;
     this.trail.length = 0;
     for (const action of ACTIONS) this.held[action] = false;
   }
@@ -242,6 +264,7 @@ export class Controls {
   private readonly sources = new Map<Action, Set<string>>();
   private pressed = 0;
   private swap = 0;
+  private trance = false;
 
   constructor(private readonly onChange: (action: Action, held: boolean) => void) {}
 
@@ -263,10 +286,15 @@ export class Controls {
     this.swap = place === undefined ? 1 : place + 2;
   }
 
+  askForTrance() {
+    this.trance = true;
+  }
+
   /** Lets go of everything. */
   letGo() {
     this.pressed = 0;
     this.swap = 0;
+    this.trance = false;
     for (const action of ACTIONS) {
       this.sources.get(action)?.clear();
       this.onChange(action, false);
@@ -275,10 +303,11 @@ export class Controls {
 
   /** Everything since the last step. */
   take(): InputBits {
-    let bits = (this.pressed << COUNT) | (this.swap << SWAP);
+    let bits = (this.pressed << COUNT) | (this.swap << SWAP) | (this.trance ? TRANCE : 0);
     for (const action of ACTIONS) if (this.sources.get(action)?.size) bits |= bitOf(action);
     this.pressed = 0;
     this.swap = 0;
+    this.trance = false;
     return bits;
   }
 }

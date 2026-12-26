@@ -31,8 +31,13 @@ export class Actor implements Wearer {
     this.trails = new SwingTrails(this);
   }
 
-  get clock() {
-    return this.game.clock;
+  /** Seconds he has lived through. It stands still when everything does but the one who knows how, see `trance.ts`. */
+  clock = 0;
+
+  get frozen() {
+    const { trance } = this.game.match;
+    const { index, state } = this.player;
+    return trance !== null && trance.by !== index && state !== "adrift";
   }
 
   get lively() {
@@ -99,6 +104,7 @@ export class Actor implements Wearer {
 
   /** @param alpha how far the screen is between two steps of the fight */
   update(seconds: number, alpha: number) {
+    if (!this.frozen) this.clock += seconds;
     this.view.update(seconds, alpha);
     this.gear.update(seconds, alpha);
     this.view.model.wardrobe.update(seconds, this.facing, this.root.position.x);

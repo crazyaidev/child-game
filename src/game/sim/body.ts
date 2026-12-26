@@ -8,6 +8,7 @@ import type { Match } from "./match";
 import type { Player } from "./player";
 import type { Shot } from "./shots";
 import type { Target } from "./target";
+import { drainAt, TRANCE_DAMAGE } from "./trance";
 
 export type PlayerState =
   | "stance"
@@ -22,6 +23,8 @@ export type PlayerState =
   | "hit"
   /** In somebody's hands, about to be thrown. */
   | "held"
+  /** Carried by the water, see `trance.ts`. */
+  | "adrift"
   | "knock"
   | "getup"
   | "sit"
@@ -51,7 +54,7 @@ export interface Striker {
 
 const GRAVITY = 8.6;
 /** Nothing can be done to them in these. */
-const OUT_OF_REACH: readonly PlayerState[] = ["knock", "getup", "sit", "win"];
+const OUT_OF_REACH: readonly PlayerState[] = ["knock", "getup", "sit", "win", "adrift"];
 /** From these they can put up their guard. */
 const ON_GUARD: readonly PlayerState[] = ["stance", "walk", "duck", "guard", "guardhit"];
 /** From these nobody can pull them away: they lie down, or are still shaking off a hit. */
@@ -233,7 +236,7 @@ export abstract class Body implements Target {
 
   /** @param lift how fast they go up */
   protected fallOver(away: number, push: number, lift = 1.5) {
-    const already = this.flying || this.state === "held";
+    const already = this.flying || ["held", "adrift"].includes(this.state);
     this.move = null;
     this.go("knock");
     // somebody who is off the floor already doesn't stagger first
@@ -593,5 +596,34 @@ export abstract class Body implements Target {
     this.showHit(move, this.x, this.up(0.5));
     this.fallOver(away, Math.abs(move.push), move.lift);
     if (this.out) match.playerOut(this.index);
+  }
+
+  /* ---------------- in the water ---------------- */
+
+  float(x: number, y: number, lifted: boolean) {
+    this.x = x;
+    this.y = y;
+    if (!lifted) return;
+    if (this.state === "adrift") this.frame++;
+    else {
+      this.move = null;
+      this.vx = this.vy = this.tilt = 0;
+      this.go("adrift");
+    }
+  }
+
+  drain(step: number, by: Player) {
+    const lost = drainAt(step, TRANCE_DAMAGE * this.fighter.takes);
+    this.hp = Math.max(0, this.hp - lost);
+    by.dealt += lost;
+    this.gain(lost * 0.4);
+  }
+
+  drop(by: Player, softly: boolean) {
+    this.combo = 0;
+    if (!softly) this.fallOver(by.facing, 0.5, 0);
+    else if (this.out) this.fallOver(by.facing, 0.6, 0.6);
+    else this.go("land");
+    if (this.out) this.match.playerOut(this.index);
   }
 }

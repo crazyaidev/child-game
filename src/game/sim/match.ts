@@ -2,6 +2,7 @@ import { FOES } from "../data/foes";
 import { PADDED } from "../data/gear";
 import { LEVELS } from "../data/levels";
 import { clamp, FRAME, ARENA_EDGE } from "../math";
+import type { SoundId } from "../sound";
 import type { Facing, FighterId, GearId, LevelIndex, Mode, Phase } from "../types";
 import { NO_EFFECTS, type Effects } from "./effects";
 import { Habits } from "./habits";
@@ -12,6 +13,7 @@ import { Robot } from "./robot";
 import { Shots } from "./shots";
 import { hash, loadState, saveState, type State } from "./state";
 import type { Target } from "./target";
+import { marksFor, placesAt, TRANCE, type Trance } from "./trance";
 
 /** The wave that the bronze guard sends along the floor. */
 export interface FloorWave {
@@ -59,8 +61,16 @@ const REST_STEPS = 60 * 7;
 /** Against two, a robot can take more. */
 const TEAM_STRENGTH = 1.7;
 
+/** What is heard in the water, and when. */
+const CUES: Partial<Record<number, SoundId>> = {
+  [TRANCE.marks + 26]: "blossom",
+  [TRANCE.touch]: "drop",
+  [TRANCE.strike]: "surge",
+  [TRANCE.release]: "ebb",
+};
+
 /** Nobody bumps into somebody who is down, or in the air for some other reason than jumping. */
-const PASSABLE: readonly PlayerState[] = ["held", "knock", "getup", "sit"];
+const PASSABLE: readonly PlayerState[] = ["held", "knock", "getup", "sit", "adrift"];
 
 /** How a round between two players ended: with one of them down, one of them down and the other unhurt, or by the clock. */
 export type Ending = "out" | "perfect" | "time";
@@ -73,6 +83,8 @@ export interface MatchOptions {
   effects?: Effects;
   /** No slow motion at the end of a round, for people who asked for less movement. */
   calm?: boolean;
+  /** Who knows the technique that is on no list, by their place in the match. */
+  gifted?: readonly boolean[];
 }
 
 /**
@@ -103,6 +115,8 @@ export class Match {
   hitStop = 0;
   /** Below 1 is slow motion. */
   slow = 1;
+  /** The technique that is on no list. While it lasts, nobody else can do anything. */
+  trance: Trance | null = null;
   /** Steps fought, over all rounds. */
   steps = 0;
   /** The most that two may be apart. An upright screen shows less. Two browsers have to agree on it. */
@@ -119,13 +133,15 @@ export class Match {
   /** What each player brings to a match of two. */
   private bags: readonly Hand[][] = [];
   private readonly calm: boolean;
+  private readonly gifted: readonly boolean[];
 
-  constructor({ mode, fighters, level, random, effects, calm }: MatchOptions) {
+  constructor({ mode, fighters, level, random, effects, calm, gifted }: MatchOptions) {
     this.mode = mode;
     this.level = this.payLevel = level;
     this.random = random ?? new Random();
     this.fx = effects ?? NO_EFFECTS;
     this.calm = calm ?? false;
+    this.gifted = gifted ?? [];
     this.players = fighters.map((id, i) => new Player(this, i, id));
   }
 
@@ -184,6 +200,10 @@ export class Match {
     return this.mode === "versus" ? this.players[1 - player.index] : this.robot;
   }
 
+  knowsTrance(index: number) {
+    return this.gifted[index] ?? false;
+  }
+
   setLevel(level: LevelIndex) {
     this.level = level;
     if (this.practice || !["fight", "intro"].includes(this.phase)) return;
@@ -202,6 +222,7 @@ export class Match {
   clearMat() {
     this.waves = [];
     this.shots.clear();
+    this.trance = null;
     this.hitStop = 0;
     this.slow = 1;
     for (const player of this.players) player.combo = 0;
@@ -328,12 +349,17 @@ export class Match {
     const { players, robot } = this;
     this.phaseFrame++;
     players.forEach((player, i) => player.listen(inputs[i] ?? 0));
+    if (this.trance) {
+      this.stepTrance(this.trance);
+      return false;
+    }
     if (this.hitStop > 0) {
       this.hitStop--;
       this.standStill();
       return false;
     }
     for (const player of players) player.coolDown();
+    if (this.beginTrance()) return false;
     // in turns, so neither of two players always strikes first
     if (this.mode === "versus" && this.phaseFrame % 2) {
       for (let i = players.length - 1; i >= 0; i--) players[i].update();
@@ -352,6 +378,50 @@ export class Match {
     this.habits.cool();
     this.stepPhase();
     return true;
+  }
+
+  /** Somebody who knows how makes everything stand still. Returns whether he does. */
+  private beginTrance() {
+    if (this.phase !== "fight") return false;
+    const by = this.players.find((player) => player.input.wantsTrance && player.canEntrance);
+    const other = by && this.opponentOf(by);
+    if (!other || other.out) return false;
+    const { x: from } = by;
+    const { x: otherFrom, y: height } = other;
+    const facing = (Math.sign(otherFrom - from) || by.facing) as Facing;
+    const marks = marksFor(from, otherFrom, facing, this);
+    // nothing may fly about in there
+    this.waves = [];
+    this.shots.clear();
+    by.entrance(facing);
+    this.trance = { by: by.index, step: 0, facing, from, otherFrom, height, ...marks };
+    this.standStill();
+    this.fx.sound("dusk");
+    return true;
+  }
+
+  private stepTrance(trance: Trance) {
+    const { players, padded, fx } = this;
+    const by = players[trance.by];
+    const other = this.opponentOf(by)!;
+    const step = ++trance.step;
+    this.standStill();
+    const { x, otherX, otherY } = placesAt(trance, padded);
+    by.x = x;
+    by.frame = step;
+    other.float(otherX, otherY, step >= TRANCE.strike);
+    other.drain(step, by);
+    const cue = CUES[step];
+    if (cue) fx.sound(cue);
+    if (step === TRANCE.strike) fx.shake(8);
+    if (step === TRANCE.release) {
+      this.trance = null;
+      fx.stir(1);
+      // nobody wants what he pressed so long ago
+      for (const player of players) player.input.forget();
+      other.drop(by, padded);
+    }
+    fx.moved();
   }
 
   /** So nothing is drawn between two places. */
@@ -530,7 +600,7 @@ export class Match {
   /** A number that is the same in two browsers for as long as their matches are. */
   checksum() {
     const { x, y, vx, hp, state, frame } = this.robot ?? {};
-    const parts: unknown[] = [this.phase, this.phaseFrame, this.random.seed];
+    const parts: unknown[] = [this.phase, this.phaseFrame, this.random.seed, this.trance?.step];
     parts.push(x, y, vx, hp, state, frame);
     for (const p of this.players) parts.push(p.x, p.y, p.vx, p.vy, p.hp, p.power, p.state, p.frame);
     for (const shot of this.shots.list) parts.push(shot.x, shot.y);
@@ -539,7 +609,18 @@ export class Match {
 }
 
 /** Saved on their own, or never changing. */
-const OWN = ["mode", "players", "shots", "habits", "random", "fx", "robot", "calm", "bags"];
+const OWN = [
+  "mode",
+  "players",
+  "shots",
+  "habits",
+  "random",
+  "fx",
+  "robot",
+  "calm",
+  "bags",
+  "gifted",
+];
 
 export interface MatchState {
   own: State;

@@ -3,6 +3,7 @@ import type { Ammo } from "./data/gear";
 import type { Seat, Settings } from "./online/messages";
 import type { RoomProblem } from "./online/rooms";
 import { creditsOf, NEW_SAVE, type Save } from "./save";
+import type { GiftNews } from "./secret/gift";
 import type { Hand } from "./sim/player";
 import type { Action, FighterId, ItemId, MasterId, Mode, OutfitId, ShopTab, Tone } from "./types";
 
@@ -100,6 +101,8 @@ export type Device = "keys" | "pad" | "touch";
 export interface UiState {
   /** Why the game didn't start. */
   failure: "no-webgl" | "download" | null;
+  /** What became of the code that has just been opened, if one was. */
+  news: GiftNews | null;
   /** How much of the first fighter has arrived, in percent. */
   progress: number;
   menu: Menu | null;
@@ -114,6 +117,8 @@ export interface UiState {
 
   /** A round or practice is on, or its result is showing. */
   inRound: boolean;
+  /** Everything stands still but one, see `sim/trance.ts`. */
+  trance: boolean;
   roundLabel: string;
   you: SideState;
   /** Whoever is on the other side: a wooden man, a master, or a friend. */
@@ -193,6 +198,7 @@ export const NOT_ONLINE: OnlineState = {
 
 export const INITIAL_UI: UiState = {
   failure: null,
+  news: null,
   progress: 0,
   menu: null,
   save: NEW_SAVE,
@@ -201,6 +207,7 @@ export const INITIAL_UI: UiState = {
   soundOn: true,
   device: "keys",
   inRound: false,
+  trance: false,
   roundLabel: "",
   you: NOBODY,
   foe: NOBODY,

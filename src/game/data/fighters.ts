@@ -13,7 +13,18 @@ import { YIM } from "./skills/yim";
 import { ZHANG } from "./skills/zhang";
 
 export type Look =
-  "focus" | "shout" | "ouch" | "brace" | "dizzy" | "laugh" | "smile" | "blow" | "tired" | "calm";
+  | "focus"
+  | "shout"
+  | "ouch"
+  | "brace"
+  | "dizzy"
+  | "laugh"
+  | "smile"
+  | "blow"
+  | "tired"
+  | "calm"
+  /** With closed eyes. */
+  | "dream";
 /** Weights of the model's own expression shapes. A name without a side means both sides. */
 export type Expression = Record<string, number>;
 
@@ -111,7 +122,7 @@ export const FIGHTERS: Record<FighterId, Fighter> = {
     dye: "#5f7a92",
     home: "temple",
     model: new URL("../../assets/models/zhang.glb", import.meta.url).href,
-    bytes: 2_559_712,
+    bytes: 2_627_872,
     ownClothes: "zhang",
     tall: [0.89, 0.66],
     halfWidth: 0.11,
@@ -143,7 +154,7 @@ export const FIGHTERS: Record<FighterId, Fighter> = {
     dye: "#8a3350",
     home: "hall",
     model: new URL("../../assets/models/yim.glb", import.meta.url).href,
-    bytes: 2_323_332,
+    bytes: 2_390_412,
     ownClothes: "yim",
     tall: [0.76, 0.57],
     halfWidth: 0.095,
@@ -175,7 +186,7 @@ export const FIGHTERS: Record<FighterId, Fighter> = {
     dye: "#8c3527",
     home: "bamboo",
     model: new URL("../../assets/models/wusong.glb", import.meta.url).href,
-    bytes: 2_671_796,
+    bytes: 2_742_532,
     ownClothes: "wusong",
     tall: [0.91, 0.68],
     halfWidth: 0.125,
@@ -207,7 +218,7 @@ export const FIGHTERS: Record<FighterId, Fighter> = {
     dye: "#1f6a6a",
     home: "temple",
     model: new URL("../../assets/models/yanqing.glb", import.meta.url).href,
-    bytes: 2_591_212,
+    bytes: 2_648_696,
     ownClothes: "yanqing",
     tall: [0.76, 0.63],
     halfWidth: 0.115,
@@ -239,7 +250,7 @@ export const FIGHTERS: Record<FighterId, Fighter> = {
     dye: "#33507f",
     home: "hall",
     model: new URL("../../assets/models/hung.glb", import.meta.url).href,
-    bytes: 2_545_440,
+    bytes: 2_617_136,
     ownClothes: "hung",
     tall: [0.74, 0.61],
     halfWidth: 0.13,
@@ -271,7 +282,7 @@ export const FIGHTERS: Record<FighterId, Fighter> = {
     dye: "#b0632a",
     home: "temple",
     model: new URL("../../assets/models/fong.glb", import.meta.url).href,
-    bytes: 2_325_476,
+    bytes: 2_398_960,
     ownClothes: "fong",
     tall: [0.83, 0.6],
     halfWidth: 0.1,
@@ -303,7 +314,7 @@ export const FIGHTERS: Record<FighterId, Fighter> = {
     dye: "#7c8a94",
     home: "bamboo",
     model: new URL("../../assets/models/fang.glb", import.meta.url).href,
-    bytes: 2_400_856,
+    bytes: 2_468_196,
     ownClothes: "fang",
     tall: [0.83, 0.59],
     halfWidth: 0.095,
@@ -335,7 +346,7 @@ export const FIGHTERS: Record<FighterId, Fighter> = {
     dye: "#577035",
     home: "bamboo",
     model: new URL("../../assets/models/wanglang.glb", import.meta.url).href,
-    bytes: 2_612_204,
+    bytes: 2_683_960,
     ownClothes: "wanglang",
     tall: [0.8, 0.63],
     halfWidth: 0.1,
@@ -367,7 +378,7 @@ export const FIGHTERS: Record<FighterId, Fighter> = {
     dye: "#3f6ea8",
     home: "hall",
     model: new URL("../../assets/models/grownup.glb", import.meta.url).href,
-    bytes: 3_470_756,
+    bytes: 3_543_528,
     ownClothes: "tee",
     tall: [0.84, 0.62],
     halfWidth: 0.105,
@@ -404,7 +415,7 @@ export const FIGHTERS: Record<FighterId, Fighter> = {
     dye: "#3b5bb8",
     home: "temple",
     model: new URL("../../assets/models/kid.glb", import.meta.url).href,
-    bytes: 3_422_044,
+    bytes: 3_495_004,
     ownClothes: "bear",
     tall: [0.545, 0.42],
     halfWidth: 0.095,
@@ -448,6 +459,7 @@ export const LOOKS: Record<Look, Expression> = {
   dizzy: { eyeBlink: 0.6, browInnerUp: 0.7, jawOpen: 0.18, mouthFrown: 0.45 },
   laugh: { eyeSquint: 1, jawOpen: 0.5, mouthSmile: 1 },
   smile: {},
+  dream: { eyeBlink: 1, browInnerUp: 0.25, mouthSmile: 0.1 },
   blow: { mouthPucker: 1, cheekPuff: 0.55, browInnerUp: 0.5, eyeSquint: 0.15 },
   tired: { browInnerUp: 1, mouthClose: 0.75, mouthFrown: 0.55, browDown: 0.2 },
 };

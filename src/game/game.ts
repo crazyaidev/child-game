@@ -5,6 +5,7 @@ import { FOES } from "./data/foes";
 import { toldApart } from "./data/outfits";
 import { FloorEffects } from "./effects/floor";
 import { LiveEffects } from "./effects/live-effects";
+import type { MoonWater } from "./effects/moon/moon-water";
 import { YouMarker } from "./effects/marker";
 import { Particles } from "./effects/particles";
 import { Spotlight } from "./effects/spotlight";
@@ -25,6 +26,7 @@ import { loadLettering } from "./scene/lettering";
 import { Scenery } from "./scene/scenery";
 import { Stage } from "./scene/stage";
 import { Shop } from "./shop";
+import { bringsCode, openGift, type Gift } from "./secret/gift";
 import { Showcase } from "./showcase";
 import { Controls, turnRound } from "./sim/input";
 import { APART, CARD_CLOSES, CARD_OPENS, Match, RESULT_STEPS } from "./sim/match";
@@ -109,6 +111,8 @@ export class Game {
   private readonly floor: FloorEffects;
   private readonly marker: YouMarker;
   readonly spot: Spotlight;
+  /** What the technique that is on no list looks like. It is only here when somebody can do it. */
+  moon: MoonWater | null = null;
   private readonly pads: Gamepads;
   private readonly stopping = new AbortController();
   private bannerTimer = 0;
@@ -119,9 +123,11 @@ export class Game {
   /** How far the screen is between two steps, from 0 to 1. */
   private alpha = 0;
 
+  /** @param gift for the technique that is on no list, if this is the device of whoever knows it */
   private constructor(
     container: HTMLElement,
     readonly ui: UiStore,
+    readonly gift: Gift | null,
   ) {
     const save = loadSave();
     const thumbs = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
@@ -152,9 +158,10 @@ export class Game {
   /** Builds the first place, loads the fighter and opens the start menu. Call `run` when that menu is on the page. */
   static async start(container: HTMLElement, ui: UiStore, signal: AbortSignal) {
     ui.set(INITIAL_UI);
-    await loadLettering();
+    const [{ gift, news }] = await Promise.all([openGift(), loadLettering()]);
     signal.throwIfAborted();
-    const game = new Game(container, ui);
+    ui.set({ news });
+    const game = new Game(container, ui, gift);
     signal.addEventListener("abort", () => game.dispose(), { once: true });
     await game.loadFirstFighter();
     return game;
@@ -164,11 +171,42 @@ export class Game {
     const [you] = this.actors;
     const onProgress = (progress: number) => this.ui.set({ progress });
     const { fighter } = this.save;
-    await you.load(fighter, this.library, onProgress);
+    await Promise.all([you.load(fighter, this.library, onProgress), this.gift && this.loadMoon()]);
     this.become(fighter);
-    listenToKeys(this.keys, this.stopping.signal);
-    this.online.watchPage(this.stopping.signal);
+    const { signal } = this.stopping;
+    listenToKeys({ ...this.keys, combination: this.gift?.combination ?? null }, signal);
+    this.online.watchPage(signal);
+    this.watchAddress(signal);
     this.showTitle();
+  }
+
+  /** The technique works without it, too. It is only much less to look at. */
+  async loadMoon() {
+    if (this.moon) return;
+    try {
+      const { MoonWater } = await import("./effects/moon/moon-water");
+      this.moon ??= new MoonWater(this);
+    } catch (error) {
+      console.warn("The night didn’t arrive", error);
+    }
+  }
+
+  /** Looks out for a code in the address. And whoever has one holds down keys that can also close the page. */
+  private watchAddress(signal: AbortSignal) {
+    window.addEventListener(
+      "hashchange",
+      () => {
+        if (bringsCode()) window.location.reload();
+      },
+      { signal },
+    );
+    window.addEventListener(
+      "beforeunload",
+      (event) => {
+        if (this.gift && this.playing) event.preventDefault();
+      },
+      { signal },
+    );
   }
 
   /** Starts drawing. */
@@ -210,7 +248,8 @@ export class Game {
   private matchAlone(fighter: FighterId) {
     const { level } = this.save;
     const { random, effects, calm } = this;
-    return new Match({ mode: "solo", fighters: [fighter], level, random, effects, calm });
+    const gifted = [this.gift !== null];
+    return new Match({ mode: "solo", fighters: [fighter], level, random, effects, calm, gifted });
   }
 
   /** Turns you into a loaded fighter. */
@@ -505,6 +544,7 @@ export class Game {
       random,
       effects,
       calm,
+      gifted: [this.gift !== null, false],
     });
     match.begin([["bare"], ["bare"]]);
     this.beginMatch(match, 0, outfits, FIGHTERS[master].home);
@@ -672,6 +712,10 @@ export class Game {
       if (place === undefined) this.showPressed("swap", true);
     },
     swapReleased: () => this.showPressed("swap", false),
+    trance: () => {
+      this.sound.wake();
+      this.controls.askForTrance();
+    },
     toggleSound: this.toggleSound,
     escape: () => {
       if (this.doors.showing) this.skipCard();
@@ -704,8 +748,10 @@ export class Game {
     const steps = this.paused || this.holding ? 0 : this.catchUp(seconds);
     this.online.afterSteps(steps);
     this.draw(this.paused ? 0 : seconds, seconds);
+    this.sound.hush(this.match.trance !== null);
     this.sound.playMusic(this.phase === "fight" || this.phase === "intro");
-    this.stage.adaptTo(seconds);
+    // it is worth a few slow pictures
+    if (!this.moon?.darkness) this.stage.adaptTo(seconds);
   };
 
   /** Runs the fight in even steps, however fast the screen is. Returns how many. */
@@ -791,7 +837,8 @@ export class Game {
    */
   draw(seconds: number, realSeconds = seconds) {
     this.clock += seconds;
-    const { alpha, match, floor, mirror } = this;
+    const { alpha, match, floor, mirror, moon } = this;
+    moon?.follow(seconds, alpha);
     for (const actor of this.actors) actor!.update(seconds, alpha);
     this.shotsView.update(alpha);
     this.glow();
@@ -803,6 +850,7 @@ export class Game {
     this.spot.draw();
     this.scenery.draw(this.clock, seconds, this.calm);
     this.camera.update(realSeconds);
+    moon?.draw();
     this.report();
     this.rollCredits();
     this.stage.render();
@@ -851,6 +899,7 @@ export class Game {
           })
         : same(before.foe, otherSide ?? NOBODY),
       roundLabel: roundLabel(match),
+      trance: match.trance !== null,
       mode,
       padded: match.padded,
       clock: match.clock,

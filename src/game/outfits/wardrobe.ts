@@ -73,6 +73,14 @@ export class Wardrobe {
     this.wearing = null;
   }
 
+  /** What he wears now, as far as it isn't part of the model: some of it hangs in the scene by itself, and swings. */
+  get extras(): THREE.Object3D[] {
+    const parts = this.wearing && this.parts[this.wearing];
+    if (!parts) return [];
+    const { objects, cloths, soft } = parts;
+    return [...objects, ...cloths.map(({ mesh }) => mesh), ...soft.flatMap(({ meshes }) => meshes)];
+  }
+
   /** Throws everything away that isn't part of the model itself. */
   dispose() {
     for (const { objects, cloths, soft } of Object.values(this.parts)) {

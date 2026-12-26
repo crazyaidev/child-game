@@ -1,3 +1,4 @@
+import type { Combination } from "./secret/combination";
 import type { Action } from "./types";
 
 const KEYS: Partial<Record<string, Action>> = {
@@ -26,6 +27,10 @@ const KEYS: Partial<Record<string, Action>> = {
 };
 
 export interface KeyHandlers {
+  /** What somebody has to press for the technique that is on no list, if he knows it. */
+  combination: Combination | null;
+  /** He has pressed it. */
+  trance(): void;
   /** A fight is on, so the keys belong to the fighter. */
   playing(): boolean;
   press(action: Action, source: string): void;
@@ -49,10 +54,14 @@ const isWriting = ({ target }: Event) => target instanceof HTMLInputElement;
 
 /** Listens to the keyboard until `signal` says stop. */
 export function listenToKeys(handlers: KeyHandlers, signal: AbortSignal) {
+  const { combination } = handlers;
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (combination && !isWriting(event) && takesPart(event, combination)) return;
+      if (event.altKey) return;
+      // with these two held down, a key belongs to the browser, unless the combination needs them
+      if ((event.ctrlKey || event.metaKey) && !(combination && handlers.playing())) return;
       const { code, repeat } = event;
       if (isWriting(event) && code !== "Escape") return;
       if (code === "KeyM") {
@@ -79,16 +88,36 @@ export function listenToKeys(handlers: KeyHandlers, signal: AbortSignal) {
     },
     { signal },
   );
+  /** Returns whether the press has done its work. */
+  function takesPart(event: KeyboardEvent, combination: Combination) {
+    const complete = combination.press(event);
+    if (!handlers.playing()) return false;
+    if (!complete && !combination.owns(event)) return false;
+    // or the browser would do something of its own with it
+    event.preventDefault();
+    if (complete) handlers.trance();
+    return true;
+  }
+
   window.addEventListener(
     "keyup",
-    ({ code }) => {
+    (event) => {
+      combination?.release(event);
+      const { code } = event;
       const action = KEYS[code];
       if (action) handlers.release(action, code);
       if (code === "KeyQ") handlers.swapReleased();
     },
     { signal },
   );
-  window.addEventListener("blur", () => handlers.leave(false), { signal });
+  window.addEventListener(
+    "blur",
+    () => {
+      combination?.forget();
+      handlers.leave(false);
+    },
+    { signal },
+  );
   document.addEventListener(
     "visibilitychange",
     () => {

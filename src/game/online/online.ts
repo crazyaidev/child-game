@@ -1,6 +1,7 @@
 import type { Game } from "../game";
 import { FIGHTERS } from "../data/fighters";
 import { toldApart } from "../data/outfits";
+import { isProven } from "../secret/gift";
 import type { FighterId } from "../types";
 import { NOT_ONLINE, type OnlineProblem, type OnlineState } from "../ui-state";
 import { RULES } from "../sim/rules";
@@ -25,6 +26,7 @@ import {
   waitForOffer,
   type Room,
 } from "./rooms";
+import type { Side } from "./relay-words";
 import { cardFor, SharedMatch } from "./shared-match";
 
 /** How long a guest waits for the host's browser, in milliseconds. A phone may have put it to sleep. */
@@ -44,6 +46,11 @@ export class Online {
   private told: Seat | null = null;
   private matches = 0;
   private stuckSince = 0;
+  /** Names this connection, so that nothing signed for it is good for another one. */
+  private ticket = "";
+  /** The technique that is on no list: your friend knows that you have it, and you know whether he does. */
+  private yours = false;
+  private his = false;
 
   constructor(private readonly game: Game) {}
 
@@ -119,7 +126,7 @@ export class Online {
         }
         closeRoom(room);
         this.room = null;
-        this.meet(connection);
+        this.meet(connection, ticket);
         return;
       }
     } catch (error) {
@@ -157,7 +164,7 @@ export class Online {
       const patience = AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]);
       await connection.takeAnswer(await waitForAnswer(code, ticket, patience));
       await connection.open(signal, { ticket, side: "guest" });
-      this.meet(connection);
+      this.meet(connection, ticket);
     } catch (error) {
       connection?.close();
       if (!signal.aborted) this.giveUp(error);
@@ -177,11 +184,13 @@ export class Online {
 
   /* ---------------- together ---------------- */
 
-  private meet(connection: Connection) {
+  private meet(connection: Connection, ticket: string) {
     const { game } = this;
     this.connection = connection;
     this.told = null;
     this.matches = 0;
+    this.ticket = ticket;
+    this.yours = this.his = false;
     this.set({
       stage: "together",
       problem: null,
@@ -205,10 +214,33 @@ export class Online {
     this.say({ type: "hello", rules: RULES });
     if (this.state.host) this.say({ type: "settings", settings: this.state.settings });
     this.tellFriend();
+    void this.prove();
   }
 
   private say(message: Message) {
     this.connection?.send(message);
+  }
+
+  /** What each side signs. */
+  private statement(side: Side) {
+    return `${this.ticket} ${side}`;
+  }
+
+  /** If you have the gift, your friend's browser has to be sure of it before it lets you use it. */
+  private async prove() {
+    const { connection } = this;
+    const { gift } = this.game;
+    if (!gift) return;
+    const proof = await gift.prove(this.statement(this.state.host ? "host" : "guest"));
+    if (this.connection === connection) this.say({ type: "proof", proof });
+  }
+
+  private async check(proof: string) {
+    const { connection } = this;
+    const proven = await isProven(this.statement(this.state.host ? "guest" : "host"), proof);
+    if (!proven || this.connection !== connection) return;
+    this.his = true;
+    this.say({ type: "proven" });
   }
 
   private hear(message: Message) {
@@ -228,7 +260,13 @@ export class Online {
         this.tellFriend();
         break;
       case "start":
-        if (!this.state.host) void this.play(message.start);
+        if (!this.state.host) void this.play(this.believed(message.start));
+        break;
+      case "proof":
+        void this.check(message.proof);
+        break;
+      case "proven":
+        this.yours = this.game.gift !== null;
         break;
       case "bye":
         this.end("left");
@@ -336,7 +374,14 @@ export class Online {
       round: 0,
       wins: [0, 0],
       players: [contestant(told, 0), contestant(friend, 1)],
+      gifted: [this.yours, this.his],
     });
+  }
+
+  /** The host says who has the gift. You only believe what you have checked yourself. */
+  private believed(start: Start): Start {
+    const [host, guest] = start.gifted;
+    return { ...start, gifted: [host && this.his, guest && this.yours] };
   }
 
   /** The host begins a little later than he says so, because his words need time to arrive. */
@@ -366,6 +411,7 @@ export class Online {
       game.doors.close(cardFor(start, me, start)),
       game.prepare(you.fighter, "you"),
       game.prepare(friend.fighter, "friend"),
+      start.gifted.includes(true) && game.loadMoon(),
     ]);
     if (this.connection !== connection || this.matches !== start.match) return;
     this.shared = new SharedMatch(game, connection!, start, me, () => this.startAgain(start));

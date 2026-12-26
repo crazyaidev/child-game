@@ -19,6 +19,8 @@ export class LiveEffects implements Effects {
   }
 
   dust(x: number, count?: number, speed?: number) {
+    // there is none on a lake
+    if (this.game.moon?.darkness) return;
     this.game.particles.dust(x * this.game.mirror, count, speed);
   }
 

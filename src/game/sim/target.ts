@@ -31,4 +31,13 @@ export interface Target {
   carry(x: number, y: number, tilt: number): void;
   /** The end of the throw. */
   letFly(move: Move, by: Player): void;
+
+  /** Already beaten. */
+  readonly out: boolean;
+  /** The water carries him, see `trance.ts`. @param lifted off his feet */
+  float(x: number, y: number, lifted: boolean): void;
+  /** What the water takes from him in this step. */
+  drain(step: number, by: Player): void;
+  /** The water lets go of him. @param softly he has been set down already */
+  drop(by: Player, softly: boolean): void;
 }

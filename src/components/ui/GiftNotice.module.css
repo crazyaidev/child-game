@@ -1,0 +1,29 @@
+.notice {
+  position: absolute;
+  z-index: 40;
+  top: calc(18px + var(--safe-top));
+  right: calc(var(--gutter) + var(--safe-right));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(430px, calc(100vw - 2 * var(--gutter)));
+  padding: 12px 20px 12px 14px;
+  background: var(--mist);
+  color: var(--ink);
+  font-weight: 620;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: 0 10px 24px rgb(12 18 20 / 0.3);
+  animation: arrive 0.4s 0.5s cubic-bezier(0.2, 0.75, 0.3, 1) backwards;
+}
+.seal {
+  flex: none;
+  width: 44px;
+  font-size: 34px;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 -24px;
+  }
+}

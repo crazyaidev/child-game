@@ -19,9 +19,9 @@ export class YouMarker {
   }
 
   draw() {
-    const { match, actors, clock, calm, spot } = this.game;
+    const { match, actors, clock, calm, spot, moon } = this.game;
     const shown = actors.length > 1 && ["intro", "fight"].includes(match.phase);
-    this.sprite.visible = shown && !spot.on;
+    this.sprite.visible = shown && !spot.on && !moon?.darkness;
     if (!this.sprite.visible) return;
     const [you] = actors;
     you.bones.Head.getWorldPosition(head);

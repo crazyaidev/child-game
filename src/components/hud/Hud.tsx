@@ -18,11 +18,14 @@ import { TouchControls } from "./TouchControls";
 /** Everything round the edges while a round or training is on. */
 export function Hud() {
   const showing = useUi((state) => state.inRound && state.menu === null);
+  const trance = useUi((state) => state.trance);
   const thumbs = useCoarsePointer();
   if (!showing) return null;
+  // then there is nothing to do but to watch, and only health matters
+  const aside = trance && s.aside;
   return (
     <>
-      <div className={s.top}>
+      <div className={cx(s.top, trance && s.quiet)}>
         <You />
         <Middle />
         <Foe />
@@ -30,9 +33,11 @@ export function Hud() {
       <Callouts />
       <HeldNotice />
       {thumbs ? (
-        <TouchControls />
+        <div className={cx(s.rest, aside)}>
+          <TouchControls />
+        </div>
       ) : (
-        <div className={s.bottom}>
+        <div className={cx(s.bottom, s.rest, aside)}>
           <div>
             <GearSlots />
             <YourPower hint="Super ready, press Space" />
@@ -42,7 +47,7 @@ export function Hud() {
         </div>
       )}
       {thumbs && (
-        <div className={s.thin}>
+        <div className={cx(s.thin, s.rest, aside)}>
           <YourPower hint="" />
           <TheirPower />
         </div>

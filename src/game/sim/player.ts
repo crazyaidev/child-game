@@ -3,11 +3,12 @@ import { GEAR_MOVES, TRICKS } from "../data/gear-moves";
 import type { Move, Special, Specials } from "../data/moves";
 import { boxHits, clamp, FRAME, lerp } from "../math";
 import type { Action, Button, Facing, FighterId, GearId } from "../types";
-import { Body } from "./body";
+import { Body, type PlayerState } from "./body";
 import { cordOut } from "./cord";
 import { BUTTONS, Input, type InputBits, type Wish } from "./input";
 import type { Match } from "./match";
 import { loadState, saveState, type State } from "./state";
+import { MOON } from "./trance";
 
 export type { PlayerState } from "./body";
 
@@ -27,6 +28,18 @@ const SECOND_THOUGHTS = 4;
 export const MISSED_GRAB = 24;
 /** Everything stands still for this many steps when a super move begins. */
 export const SUPER_PAUSE = 38;
+
+/** They can do whatever they want in these. */
+const FREE: readonly PlayerState[] = [
+  "stance",
+  "walk",
+  "dash",
+  "duck",
+  "guard",
+  "guardhit",
+  "attack",
+  "land",
+];
 
 const isButton = (action: Action): action is Button => BUTTONS.includes(action as Button);
 
@@ -54,6 +67,8 @@ export class Player extends Body {
 
   /** Steps until they are back on their feet, when their partner fights on without them. */
   backIn = 0;
+  /** They have done the technique that is on no list. It works once in a round. */
+  private entranced = false;
 
   constructor(match: Match, index: number, fighterId: FighterId) {
     super(match, index, fighterId);
@@ -73,6 +88,7 @@ export class Player extends Body {
     this.stand(x, facing);
     this.lastMove = null;
     this.chainFor = this.wary = this.backIn = 0;
+    this.entranced = false;
   }
 
   /** Everything loaded, and the first thing from the bag in their hand. */
@@ -98,6 +114,7 @@ export class Player extends Body {
       const wish = this.wishFrom(action);
       if (wish) input.want(wish);
     }
+    if (Input.trance(bits) && this.match.knowsTrance(this.index)) input.wantTrance();
     const swap = Input.swap(bits);
     if (swap === "next") this.swapTo();
     else if (swap !== null && this.bag[swap]) this.swapTo(this.bag[swap]);
@@ -320,6 +337,22 @@ export class Player extends Body {
     match.hitStop = SUPER_PAUSE;
     fx.sound("super");
     fx.spotlight(this.index, move.name);
+  }
+
+  /** Nothing keeps them from the technique that is on no list. */
+  get canEntrance() {
+    const { state, move, y, holding, out, match } = this;
+    if (out || y > 0 || holding || (state === "attack" && move === MOON)) return false;
+    return FREE.includes(state) && (match.practice || !this.entranced);
+  }
+
+  entrance(facing: Facing) {
+    this.entranced = true;
+    this.facing = facing;
+    this.move = MOON;
+    this.go("attack");
+    this.vx = 0;
+    this.attackCount++;
   }
 
   protected answer(caught: Move) {

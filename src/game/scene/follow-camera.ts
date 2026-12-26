@@ -7,9 +7,10 @@ interface Shot {
   distance: number;
   /** How many metres have to fit next to a menu. */
   width: number;
+  /** How much higher the camera is than what it looks at, in metres. */
+  raised?: number;
 }
 
-/** The camera is this much higher than what it looks at, in metres. */
 const RAISED = 0.13;
 
 /** Keeps everybody in the picture, and clear of an open menu. */
@@ -17,6 +18,7 @@ export class FollowCamera {
   private x = 0;
   private y = 0.52;
   private distance = 3;
+  private raised = RAISED;
   /** How far the picture is slid away from a menu, in pixels. */
   private slideX = 0;
   private slideY = 0;
@@ -44,12 +46,13 @@ export class FollowCamera {
     const slide = this.makeRoomForMenu(shot, width, height);
 
     const airborne = [...match.players, match.robot].some((body) => body && body.y > 0.02);
-    const speed = game.spot.on ? 15 : justOver ? 5 : airborne ? 11 : 7;
+    const speed = game.moon?.view?.speed ?? (game.spot.on ? 15 : justOver ? 5 : airborne ? 11 : 7);
     const share = this.started ? 1 - Math.exp(-seconds * speed) : 1;
     this.started = true;
     this.distance = lerp(this.distance, shot.distance, share);
     this.x = lerp(this.x, shot.x, share);
     this.y = lerp(this.y, shot.y, share);
+    this.raised = lerp(this.raised, shot.raised ?? RAISED, share);
     this.slideX = lerp(this.slideX, slide.x, share);
     this.slideY = lerp(this.slideY, slide.y, share);
     stage.hazeFor(this.distance);
@@ -59,7 +62,7 @@ export class FollowCamera {
     const sway = still && !calm ? 0.09 * Math.sin(clock * 0.34) : 0;
     camera.position.set(
       this.x + sway + (Math.random() - 0.5) * shake * 2,
-      this.y + RAISED,
+      this.y + this.raised,
       this.distance,
     );
     camera.lookAt(this.x, this.y + (Math.random() - 0.5) * shake * 2, 0);
@@ -89,6 +92,12 @@ export class FollowCamera {
     const { match, phase, actors, spot, calm } = game;
     const { aspect } = game.stage.camera;
     const { tall, wide } = this.view;
+    const dream = game.moon?.view;
+    if (dream) {
+      const { x, y, wide: width, high } = dream;
+      const distance = Math.max(high / (2 * tall), width / (2 * wide));
+      return { x, y, distance, width, raised: 0.02 };
+    }
     const [you] = actors;
     const { x } = you.root.position;
     const high = you.player.fighter.tall[0];

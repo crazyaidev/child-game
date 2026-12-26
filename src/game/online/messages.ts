@@ -43,6 +43,8 @@ export interface Start extends Settings {
   wins: readonly [number, number];
   /** The host first. */
   players: readonly [Contestant, Contestant];
+  /** Who knows the technique that is on no list, in the same order. */
+  gifted: readonly [boolean, boolean];
 }
 
 export type Message =
@@ -50,6 +52,10 @@ export type Message =
   | { type: "seat"; seat: Seat }
   | { type: "settings"; settings: Settings }
   | { type: "start"; start: Start }
+  /** Somebody signs the ticket for this connection, see `secret/gift.ts`. */
+  | { type: "proof"; proof: string }
+  /** The other browser has checked it. */
+  | { type: "proven" }
   | { type: "bye" };
 
 export const NAME_LENGTH = 12;
@@ -77,8 +83,11 @@ export function readMessage(value: unknown): Message | null {
       const start = readStart(value.start);
       return start && { type: "start", start };
     }
+    case "proof":
+      return { type: "proof", proof: String(value.proof).slice(0, 200) };
+    case "proven":
     case "bye":
-      return { type: "bye" };
+      return { type: value.type };
   }
   return null;
 }
@@ -130,8 +139,17 @@ function readStart(value: unknown): Start | null {
   const { match, seed, round } = value;
   const [host, guest] = listOf(value.players).map(readContestant);
   const [ours, theirs] = listOf(value.wins);
+  const [first, second] = listOf(value.gifted);
   if (!host || !guest || !isCount(match, 1e6) || !isCount(seed, 0x7fffffff)) return null;
   if (!isCount(round, settings.mode === "team" ? 2 : 99)) return null;
   if (!isCount(ours, 1) || !isCount(theirs, 1)) return null;
-  return { ...settings, match, seed, round, wins: [ours, theirs], players: [host, guest] };
+  return {
+    ...settings,
+    match,
+    seed,
+    round,
+    wins: [ours, theirs],
+    players: [host, guest],
+    gifted: [first === true, second === true],
+  };
 }

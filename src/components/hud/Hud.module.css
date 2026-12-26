@@ -12,6 +12,16 @@
   --focus: var(--gold-light);
 }
 
+/* ---- while everything stands still but one ---- */
+.rest,
+.middle {
+  transition: opacity 0.5s;
+}
+.aside,
+.quiet .middle {
+  opacity: 0;
+}
+
 /* ---- one side ---- */
 .side {
   --face: clamp(48px, 5.4vw, 72px);

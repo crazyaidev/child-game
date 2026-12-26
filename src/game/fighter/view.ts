@@ -1,6 +1,7 @@
 import { LOOKS, type Expression, type Look } from "../data/fighters";
 import { clamp, ease, FRAME, lerp, PI } from "../math";
 import { MISSED_GRAB, type Player } from "../sim/player";
+import { MOON } from "../sim/trance";
 import type { Phase } from "../types";
 import type { Actor } from "./actor";
 import type { FighterModel } from "./model";
@@ -49,9 +50,12 @@ export class FighterView {
 
   /** @param alpha how far the screen is between two steps of the fight */
   update(seconds: number, alpha: number) {
+    const { actor } = this;
     this.place(seconds, alpha);
-    this.animate(seconds, alpha);
-    this.pullFace(seconds);
+    // while he stands still, there is nothing between two steps
+    const still = actor.frozen || actor.game.match.hitStop > 0;
+    this.animate(still ? 0 : seconds, still ? 0 : alpha);
+    if (!actor.frozen) this.pullFace(seconds);
     this.model.root.updateMatrixWorld(true);
   }
 
@@ -100,7 +104,7 @@ export class FighterView {
       if (clip.weight < 0.05) clip.weight = 0.001;
     }
     clip.action.time = time;
-    const change = ((seconds * 60) / fadeSteps) * (this.actor.game.match.hitStop > 0 ? 0 : 1);
+    const change = (seconds * 60) / fadeSteps;
     let total = 0;
     for (const key in clips) {
       clips[key].weight = clamp(clips[key].weight + (key === name ? change : -change), 0, 1);
@@ -133,6 +137,7 @@ export class FighterView {
       once(clip, (frame * clips[clip].length) / FRAME / Math.max(1, steps), fade);
     switch (state) {
       case "attack":
+        if (move === MOON) return once(MOON.clip, frame, 10);
         return once(move!.clip, attackTime(player, frame), move!.rank === 4 ? 4 : 3);
       case "walk":
         return loop(`Walk${held}`, player.strides * clips.Walk.length);
@@ -155,6 +160,8 @@ export class FighterView {
         return during(low ? "HitLow" : player.hitHigh ? "HitHigh" : "HitBody", Math.max(stun, 16));
       case "held":
         return loop("Held", clock, 3);
+      case "adrift":
+        return loop("Adrift", frame / 60, 16);
       case "knock":
         return once("Knock", frame, 2);
       case "sit":
@@ -209,7 +216,9 @@ function attackTime({ move, holding, hitsLanded }: Player, frame: number) {
 
 /** The face that goes with what a fighter is doing. */
 function lookFor({ state, frame, move, hp }: Player, phase: Phase, playful: boolean): Look {
+  if (state === "adrift") return playful ? "smile" : "dream";
   if (state === "attack") {
+    if (move === MOON) return frame < 52 || (frame > 146 && frame < 204) ? "dream" : "calm";
     return frame < move!.active[1] + 6 ? "shout" : "focus";
   }
   // among friends it is only funny

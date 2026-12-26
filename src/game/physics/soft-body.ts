@@ -35,7 +35,7 @@ export class SoftBody {
    */
   constructor(
     scene: THREE.Scene,
-    private readonly meshes: THREE.Mesh[],
+    readonly meshes: readonly THREE.Mesh[],
     private readonly length: number,
     private readonly stiffness: number,
     private readonly damping: number,

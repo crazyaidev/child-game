@@ -34,6 +34,11 @@ export class FloorEffects {
     return mesh;
   }
 
+  /** By moonlight, and on water, nobody has one. */
+  private get daylight() {
+    return 1 - (this.game.moon?.darkness ?? 0);
+  }
+
   under(actor: Actor) {
     let shadows = this.players.get(actor);
     if (!shadows) {
@@ -41,6 +46,7 @@ export class FloorEffects {
       this.players.set(actor, shadows);
     }
     const { bones, root } = actor;
+    const { daylight } = this;
     (["Left", "Right"] as const).forEach((side, i) => {
       bones[`${side}Foot`].getWorldPosition(heel);
       bones[`${side}ToeBase`].getWorldPosition(toe);
@@ -49,7 +55,7 @@ export class FloorEffects {
       shadow.position.x = lerp(heel.x, toe.x, 0.5);
       shadow.position.z = lerp(heel.z, toe.z, 0.5);
       shadow.rotation.z = Math.atan2(-(toe.z - heel.z), toe.x - heel.x);
-      shadow.material.opacity = Math.max(0.12, 1 - Math.max(0, toe.y - 0.02) / 0.16);
+      shadow.material.opacity = Math.max(0.12, 1 - Math.max(0, toe.y - 0.02) / 0.16) * daylight;
     });
   }
 
@@ -62,7 +68,7 @@ export class FloorEffects {
       shadow.position.x = heel.x + Math.sign(facing) * 0.02;
       shadow.position.z = heel.z;
       shadow.scale.setScalar(Math.abs(facing));
-      shadow.material.opacity = Math.max(0.45, 1 - Math.max(0, heel.y) / 0.4);
+      shadow.material.opacity = Math.max(0.45, 1 - Math.max(0, heel.y) / 0.4) * this.daylight;
       shadow.visible = rig.group.visible;
     });
   }
