@@ -16,13 +16,15 @@
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "0.187.0",
+    "@types/ws": "^8.18.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "prettier": "^3",

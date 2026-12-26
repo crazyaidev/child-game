@@ -10,6 +10,7 @@ import { Screen, type ScreenAction } from "../screens/Screen";
 import { fetchText } from "../screens/SelectScreen";
 import { Segments } from "../ui/Segments";
 import { FriendBar } from "./FriendBar";
+import s from "./RoomScreens.module.css";
 import { Waiting } from "./Waiting";
 import { friendIn } from "./words";
 
@@ -29,7 +30,7 @@ const MODES: readonly { mode: OnlineMode; name: string; note: string }[] = [
 /** You are both here: who is who, and what do you play? */
 export function ChoosingScreen() {
   const game = useGame();
-  const { ready, friend } = useUi((state) => state.online);
+  const { ready, friend, round } = useUi((state) => state.online);
   const { fighter, kit } = useUi((state) => state.save);
   const fetching = useUi((state) => state.fetching);
   const { online } = game;
@@ -59,6 +60,12 @@ export function ChoosingScreen() {
         <WhatToPlay />
         {!fetching && <OutfitPicker />}
         <FighterFacts id={picked} />
+        {round && (
+          <p className={s.hint}>
+            Your networks don’t allow a direct line, so the match goes through this site. It plays
+            the same, with a little more delay.
+          </p>
+        )}
       </Screen>
     </>
   );

@@ -137,7 +137,7 @@ export class Online {
     try {
       const answer = await connection.makeAnswer(sdp);
       await sendAnswer(room, { ticket, sdp: answer }, signal);
-      await connection.open(signal);
+      await connection.open(signal, { ticket, side: "host" });
       return connection;
     } catch (error) {
       connection.close();
@@ -156,7 +156,7 @@ export class Online {
       const ticket = await sendOffer(code, await connection.makeOffer(), signal);
       const patience = AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]);
       await connection.takeAnswer(await waitForAnswer(code, ticket, patience));
-      await connection.open(signal);
+      await connection.open(signal, { ticket, side: "guest" });
       this.meet(connection);
     } catch (error) {
       connection?.close();
@@ -195,6 +195,9 @@ export class Online {
         if (message && this.connection === connection) this.hear(message);
       },
       onPacket: (data) => this.shared?.receive(data),
+      onWay: (round) => {
+        if (this.connection === connection) this.set({ round });
+      },
       onLost: () => {
         if (this.connection === connection) this.end("lost");
       },

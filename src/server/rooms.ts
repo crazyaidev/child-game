@@ -2,7 +2,8 @@ import { store } from "./store";
 
 /*
  * Two browsers play directly with each other. To find each other they need one exchange first: the guest leaves an
- * offer in the room, and the host answers it. That is all the server ever sees of a match.
+ * offer in the room, and the host answers it. Only when their networks don't let them through, the site passes the
+ * match on, see `relay.ts`.
  */
 
 /** Without vowels no code is a word, and without I, L and O none is hard to read out. */
@@ -58,6 +59,8 @@ export async function closeRoom(code: string) {
 /** The host only ever looks at the newest offer, so somebody whose first try failed can just try again. */
 export async function leaveOffer(code: string, sdp: string) {
   const ticket = crypto.randomUUID();
+  // the host may use the ticket as soon as he sees it
+  await keep(`line:${ticket}`, true);
   await keep(`offer:${code}`, { ticket, sdp } satisfies Offer);
   return ticket;
 }
@@ -69,6 +72,15 @@ export const findOffer = async (code: string) =>
   (await store().get(`offer:${code}`)) as Offer | null;
 export const findAnswer = async (ticket: string) =>
   (await store().get(`answer:${ticket}`)) as string | null;
+
+/** Whether these two may use the way round. Whoever has a ticket got it here. */
+export const isLine = async (ticket: string) => (await find<true>(`line:${ticket}`)) === true;
+
+/** A long evening shouldn't end because the ticket has. */
+export const renewLine = (ticket: string) =>
+  store()
+    .set(`line:${ticket}`, true)
+    .catch((error: unknown) => console.error(error));
 
 /* ---------------- requests and responses ---------------- */
 

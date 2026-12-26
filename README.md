@@ -21,7 +21,7 @@ Then open http://localhost:3000.
 2. Vercel recognises Next.js by itself. Leave every setting as it is. There are no environment variables to fill in.
 3. Press **Deploy**. After that, every push to `main` goes live on its own.
 
-The page itself is static. A few small functions in `src/app/api/rooms` help two players find each other, and need no setting up. If you ever want more, see [Settings for online play](#settings-for-online-play).
+The page itself is static. A few small functions in `src/app/api` help two players find each other and play, and need no setting up. If you ever want more, see [Settings for online play](#settings-for-online-play).
 
 ## The eight masters
 
@@ -105,7 +105,7 @@ It works between computers, phones and tablets. To try it alone, open the game i
 | `src/game/gear`, `outfits`   | How the gear and the clothes look                                                               |
 | `src/game/scene`, `effects`  | The temple courtyard, the bamboo grove and the training hall, light and camera, sparks and dust |
 | `src/game/online`            | Everything between two browsers: finding each other, and playing one match                      |
-| `src/app/api`, `src/server`  | The rooms in which two players meet                                                             |
+| `src/app/api`, `src/server`  | The rooms in which two players meet, and the way round for those without a direct line          |
 | `tests`                      | Checks for the rules, online matches, rooms and messages                                        |
 
 `src/game/sim/match.ts` is the fight, sixty steps a second. With the same seed and the same keys it always goes the same way. `src/game/game.ts` is everything around it: it draws the match, plays its sounds, and tells the interface what to show through the small store in `src/game/ui-state.ts`. The React components read that store, and call the game when a button is pressed.
@@ -115,6 +115,8 @@ To change how something plays, start in `src/game/data`. A new price, a stronger
 ## How online play works
 
 The two browsers talk directly to each other over WebRTC. The server only passes on the first hello, and sees nothing of the match.
+
+Some networks don't allow a direct line: offices, schools, VPNs and a few mobile networks. Then both browsers open a WebSocket to `/api/relay`, and your own site passes the match on. That happens by itself after a few seconds, also when a direct line breaks in the middle of a match. It needs no setting up on Vercel. On another host, it needs one that lets functions answer WebSockets.
 
 Both browsers work out the whole fight themselves, and only send each other the keys that are pressed. Until your friend's keys arrive, your browser takes him to hold the same ones as before. When that turns out wrong, it goes back to that step and plays the fight again from there, before the next picture (this is called rollback). So your own fighter answers at once, even when your friend is far away. The code for this is in `src/game/online/rollback.ts`.
 
@@ -130,10 +132,10 @@ This only works if both browsers get exactly the same result for every step. So 
 
 None of these are needed to get started. Add them in Vercel under **Settings**, then **Environment Variables**, and deploy again.
 
-| Variables                                                 | What they are for                                                                                                                                                                                                                                                                                                                                             |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_TURN_KEY_ID`, `CLOUDFLARE_TURN_KEY_API_TOKEN` | A relay for players whose networks don't allow a direct connection, as in some offices, schools and mobile networks. Without it they read "Your two networks don't let you connect". Create a TURN key in the Cloudflare dashboard under Realtime. [Cloudflare's documentation](https://developers.cloudflare.com/realtime/turn/) has the details and prices. |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN`                    | A Redis database to keep the open rooms in. Vercel fills them in when you add Upstash Redis from its marketplace. Without it, rooms are kept in Vercel's Runtime Cache, which is enough as long as your functions run in one region.                                                                                                                          |
+| Variables                                                 | What they are for                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_TURN_KEY_ID`, `CLOUDFLARE_TURN_KEY_API_TOKEN` | A faster way round for players whose networks don't allow a direct line. Without it, the match goes through your own site. Create a TURN key in the Cloudflare dashboard under Realtime. [Cloudflare's documentation](https://developers.cloudflare.com/realtime/turn/) has the details and prices. |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN`                    | A Redis database to keep the open rooms in. Vercel fills them in when you add Upstash Redis from its marketplace. Without it, rooms are kept in Vercel's Runtime Cache, which is enough as long as your functions run in one region.                                                                |
 
 In a direct connection, each player's browser learns the internet address of the other one. Play with people you know.
 

@@ -92,7 +92,8 @@ test("rooms can live in a Redis database", async () => {
   const { ticket } = await (await ask(offers.POST, code, post({ sdp: SDP }))).json();
   expect(await (await ask(offers.GET, code, as(key))).json()).toEqual({ ticket, sdp: SDP });
   await ask(room.DELETE, code, as(key));
-  expect(kept.size).toBe(0);
+  // only the ticket stays, for a match that has to go round by the site
+  expect([...kept.keys()]).toEqual([expect.stringContaining("line:")]);
 
   fetched.mockRestore();
   Reflect.deleteProperty(globalThis, "roomStore");

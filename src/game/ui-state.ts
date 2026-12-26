@@ -168,6 +168,8 @@ export interface OnlineState {
   /** You opened the room, so you decide what is played. */
   host: boolean;
   settings: Settings;
+  /** There is no direct line between the two of you, so everything goes round by the site. */
+  round: boolean;
   ready: boolean;
   friend: Seat | null;
   /** What has arrived of the fighter your friend has picked, in percent. */
@@ -182,6 +184,7 @@ export const NOT_ONLINE: OnlineState = {
   problem: null,
   host: false,
   settings: { mode: "versus", level: 1 },
+  round: false,
   ready: false,
   friend: null,
   fetching: null,
