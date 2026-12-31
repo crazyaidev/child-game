@@ -339,11 +339,17 @@ export class Player extends Body {
     fx.spotlight(this.index, move.name);
   }
 
-  /** Nothing keeps them from the technique that is on no list. */
+  /** They know the technique that is on no list, and haven't done it yet in this round. */
+  get hasTrance() {
+    const { match, index } = this;
+    return match.knowsTrance(index) && (match.practice || !this.entranced);
+  }
+
+  /** Nothing keeps them from it. */
   get canEntrance() {
-    const { state, move, y, holding, out, match } = this;
+    const { state, move, y, holding, out } = this;
     if (out || y > 0 || holding || (state === "attack" && move === MOON)) return false;
-    return FREE.includes(state) && (match.practice || !this.entranced);
+    return FREE.includes(state) && this.hasTrance;
   }
 
   entrance(facing: Facing) {

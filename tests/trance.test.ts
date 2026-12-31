@@ -63,8 +63,10 @@ test("it works once in a round, and again in the next", () => {
   const match = duel();
   const [, other] = match.players;
   const total = Math.round(TRANCE_DAMAGE * other.fighter.takes);
+  expect(match.players.map((player) => player.hasTrance)).toEqual([true, false]);
   for (let i = 0; i < 1500; i++) match.step([askForTrance, 0]);
   expect(other.hp).toBe(100 - total);
+  expect(match.players[0].hasTrance).toBe(false);
 
   other.hp = 5;
   match.players[0].reset(match.players[0].x);
@@ -73,6 +75,7 @@ test("it works once in a round, and again in the next", () => {
   expect(match.trance).toBeNull();
   expect(match.wins).toEqual([1, 0]);
   until(match, () => match.phase === "fight");
+  expect(match.players[0].hasTrance).toBe(true);
   match.step([askForTrance, 0]);
   expect(match.trance).not.toBeNull();
 });

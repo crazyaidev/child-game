@@ -2,8 +2,8 @@ import { Combination } from "./combination";
 
 /*
  * One technique is on no list, and only one person can do it. He has a code, which he opens once on each of his
- * devices. In it are his half of a pair of keys, and what he has to press. The other half is here: with it, every
- * browser can tell whether it is him, but nobody can pretend to be.
+ * devices. It is his half of a pair of keys. The other half is here: with it, every browser can tell whether it is
+ * him, but nobody can pretend to be.
  */
 
 const PUBLIC = {
@@ -15,10 +15,15 @@ const PUBLIC = {
 const CURVE = { name: "ECDSA", namedCurve: "P-256" } as const;
 const SIGNATURE = { name: "ECDSA", hash: "SHA-256" } as const;
 
+/** What he has to press, such as "x y z". It takes his half of the keys to read it. */
+const SEALED = "-mHx8ypgmF0LXPUOx3Qo4x2WpJJ1kgy8M4H9AwZb55nEFyWBZjLEVd_DJVoe1M8dwLigCUyRJxMF7Pt_";
+/** So many bytes at its beginning only make it look different every time it is sealed. */
+const NONCE = 12;
+
 const KEPT_AS = "eight-masters:gift";
 /** The code comes behind this at the end of the address. That part is never sent to the server. */
 const MARK = "#gift=";
-/** His half of the keys has this many bytes. */
+/** His half of the keys has this many bytes. Codes may be longer: what he had to press used to be in there, too. */
 const HALF = 32;
 
 export type GiftNews = "ready" | "broken" | "insecure";
@@ -27,20 +32,18 @@ export type GiftNews = "ready" | "broken" | "insecure";
 export class Gift {
   private constructor(
     readonly combination: Combination,
-    private readonly half: CryptoKey,
+    private readonly key: CryptoKey,
   ) {}
 
   /** `null` if the code isn't his, or isn't complete. */
   static async from(code: string): Promise<Gift | null> {
     try {
-      const bytes = fromText(code);
-      const combination = Combination.read(new TextDecoder().decode(bytes.slice(HALF)));
-      if (!combination) return null;
-      const key = { ...PUBLIC, d: toText(bytes.slice(0, HALF)) };
-      const half = await crypto.subtle.importKey("jwk", key, CURVE, false, ["sign"]);
-      const gift = new Gift(combination, half);
-      const trial = crypto.randomUUID();
-      return (await isProven(trial, await gift.prove(trial))) ? gift : null;
+      const half = fromText(code).slice(0, HALF);
+      // nobody else can open this
+      const combination = Combination.read(await unseal(SEALED, half));
+      const jwk = { ...PUBLIC, d: toText(half) };
+      const key = await crypto.subtle.importKey("jwk", jwk, CURVE, false, ["sign"]);
+      return combination && new Gift(combination, key);
     } catch {
       return null;
     }
@@ -48,17 +51,33 @@ export class Gift {
 
   /** Signs a statement, so that others can see it comes from him. */
   async prove(statement: string) {
-    const bytes = new TextEncoder().encode(statement);
-    return toText(new Uint8Array(await crypto.subtle.sign(SIGNATURE, this.half, bytes)));
+    const signature = await crypto.subtle.sign(SIGNATURE, this.key, encode(statement));
+    return toText(new Uint8Array(signature));
   }
+}
+
+/** Throws if it was sealed with another half. */
+async function unseal(sealed: string, half: Uint8Array<ArrayBuffer>) {
+  const bytes = fromText(sealed);
+  const { subtle } = crypto;
+  const own = await subtle.importKey("raw", half, "HKDF", false, ["deriveKey"]);
+  const key = await subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: encode(""), info: encode("combination") },
+    own,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["decrypt"],
+  );
+  const iv = bytes.slice(0, NONCE);
+  const text = await subtle.decrypt({ name: "AES-GCM", iv }, key, bytes.slice(NONCE));
+  return new TextDecoder().decode(text).trim();
 }
 
 /** Whether a statement was signed by him. */
 export async function isProven(statement: string, proof: string) {
   try {
-    const half = await crypto.subtle.importKey("jwk", PUBLIC, CURVE, false, ["verify"]);
-    const bytes = new TextEncoder().encode(statement);
-    return await crypto.subtle.verify(SIGNATURE, half, fromText(proof), bytes);
+    const key = await crypto.subtle.importKey("jwk", PUBLIC, CURVE, false, ["verify"]);
+    return await crypto.subtle.verify(SIGNATURE, key, fromText(proof), encode(statement));
   } catch {
     return false;
   }
@@ -101,6 +120,8 @@ function keep(code: string) {
     localStorage.setItem(KEPT_AS, code);
   } catch {}
 }
+
+const encode = (text: string) => new TextEncoder().encode(text);
 
 /* Bytes as letters that can be part of an address. */
 

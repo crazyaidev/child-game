@@ -191,19 +191,12 @@ export class Game {
     }
   }
 
-  /** Looks out for a code in the address. And whoever has one holds down keys that can also close the page. */
+  /** Looks out for a code in the address. */
   private watchAddress(signal: AbortSignal) {
     window.addEventListener(
       "hashchange",
       () => {
         if (bringsCode()) window.location.reload();
-      },
-      { signal },
-    );
-    window.addEventListener(
-      "beforeunload",
-      (event) => {
-        if (this.gift && this.playing) event.preventDefault();
       },
       { signal },
     );
@@ -713,8 +706,10 @@ export class Game {
     },
     swapReleased: () => this.showPressed("swap", false),
     trance: () => {
+      if (!this.player.hasTrance) return false;
       this.sound.wake();
       this.controls.askForTrance();
+      return true;
     },
     toggleSound: this.toggleSound,
     escape: () => {
